@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+
+# Playwright (Phase 2)
+test-results/
+playwright-report/
+
+# Third-party datasets are fetched by script, never committed (see test-audio/README.md)
+test-audio/external/
+
+# Local editor and agent state
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/settings.local.json
+.claude/launch.json

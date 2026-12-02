@@ -1,0 +1,109 @@
+/*
+ * Intone design tokens. Source of truth: docs/design-brief.md.
+ * Contrast ratios in comments are WCAG 2.x, measured against --paper.
+ * Fonts are self-hosted in Phase 3; until then the stacks fall back.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Colour: manuscript paper, iron-gall ink, one signal colour. */
+  --paper: #f3efe6;
+  --ink: #1b1a17; /* 15.2:1 */
+  --ink-2: #5c5649; /* 6.4:1, secondary text and tick labels */
+  --staff: #d9d2c3; /* hairlines and note lanes, decorative only */
+  --rail: #e9e3d6; /* piano-key rail, white keys */
+  --rail-black: #3a3731; /* piano-key rail, black keys */
+  --band: #e3e7da; /* in-tune band: a quiet sage tint */
+  --voice: #d9500b; /* the singer's pitch line: 3.6:1 on paper, 3.3:1 on band */
+  --voice-text: #b23f00; /* amber when it must be read as text: 5.1:1 */
+  --focus: #1b1a17;
+
+  /* Type */
+  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-text: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.875rem; /* 14 */
+  --text-md: 1rem; /* 16 */
+  --text-lg: 1.25rem; /* 20 */
+  --text-xl: 1.75rem; /* 28 */
+  --text-2xl: 2.5rem; /* 40 */
+  --text-3xl: 3.5rem; /* 56 */
+  --text-note: clamp(6rem, 22vw, 10rem); /* the big note name */
+
+  /* Space: 4 px grid */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --hairline: 1px solid var(--staff);
+
+  /* Motion: the needle is a critically damped spring (see brief). */
+  --needle-omega: 18; /* rad/s, settles in about 250 ms */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --paper: #141311;
+    --ink: #ece7dc; /* 15.1:1 */
+    --ink-2: #a8a194; /* 7.2:1 */
+    --staff: #2e2b26;
+    --rail: #1c1b18;
+    --rail-black: #0b0a09;
+    --band: #1f2a22;
+    --voice: #f2742b; /* 6.5:1 on paper, 5.2:1 on band */
+    --voice-text: #f2742b;
+    --focus: #ece7dc;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #141311;
+  --ink: #ece7dc;
+  --ink-2: #a8a194;
+  --staff: #2e2b26;
+  --rail: #1c1b18;
+  --rail-black: #0b0a09;
+  --band: #1f2a22;
+  --voice: #f2742b;
+  --voice-text: #f2742b;
+  --focus: #ece7dc;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}

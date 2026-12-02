@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    .fork { stroke: #1B1A17; }
+    .wave { stroke: #D9500B; }
+    @media (prefers-color-scheme: dark) {
+      .fork { stroke: #ECE7DC; }
+      .wave { stroke: #F2742B; }
+    }
+  </style>
+  <path class="fork" d="M5 2.5v8.5a4 4 0 0 0 8 0V2.5M9 15v6.5" />
+  <path class="wave" d="M15.5 8c1.25-2.5 2.5-2.5 3.75 0s2.5 2.5 3.75 0" />
+</svg>
