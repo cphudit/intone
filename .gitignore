@@ -18,3 +18,7 @@ test-audio/external/
 .idea/
 .claude/settings.local.json
 .claude/launch.json
+
+# Python virtualenv for the pYIN cross-check (bench/)
+bench/.venv/
+__pycache__/

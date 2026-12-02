@@ -5,7 +5,14 @@
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "keywords": ["pitch-detection", "mpm", "yin", "tuner", "singing", "web-audio"],
+  "keywords": [
+    "pitch-detection",
+    "mpm",
+    "yin",
+    "tuner",
+    "singing",
+    "web-audio"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },
@@ -17,7 +24,9 @@
       }
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
@@ -25,6 +34,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
+    "pitchy": "4.1.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }
