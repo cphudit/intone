@@ -11,3 +11,5 @@ export type { TrackedFrame, TrackerOptions } from './tracker.ts';
 export { isBlackKey, noteName } from './note-name.ts';
 export type { Accidental, NoteNameOptions, NoteNaming } from './note-name.ts';
 export { Fft, nextPowerOfTwo } from './fft.ts';
+export { RangeFinder } from './range-finder.ts';
+export type { RangeFinderOptions, VocalRange } from './range-finder.ts';
