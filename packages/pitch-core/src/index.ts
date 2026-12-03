@@ -5,3 +5,6 @@ export { MpmEngine } from './mpm.ts';
 export type { MpmOptions } from './mpm.ts';
 export { YinEngine } from './yin.ts';
 export type { YinOptions } from './yin.ts';
+export { OneEuroFilter } from './one-euro.ts';
+export { PitchTracker } from './tracker.ts';
+export type { TrackedFrame, TrackerOptions } from './tracker.ts';
