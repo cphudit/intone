@@ -22,3 +22,7 @@ test-audio/external/
 # Python virtualenv for the pYIN cross-check (bench/)
 bench/.venv/
 __pycache__/
+
+# Generated benchmark fixtures (rebuilt by `pnpm --filter @intone/bench generate`)
+test-audio/generated/
+bench/out/

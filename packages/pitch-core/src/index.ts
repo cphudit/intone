@@ -10,3 +10,4 @@ export { PitchTracker } from './tracker.ts';
 export type { TrackedFrame, TrackerOptions } from './tracker.ts';
 export { isBlackKey, noteName } from './note-name.ts';
 export type { Accidental, NoteNameOptions, NoteNaming } from './note-name.ts';
+export { Fft, nextPowerOfTwo } from './fft.ts';

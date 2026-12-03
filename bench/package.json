@@ -1,0 +1,22 @@
+{
+  "name": "@intone/bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Accuracy benchmark for the pitch engines: fixture generator, mir_eval-style metrics and a runner.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "generate": "node src/generate.ts",
+    "bench": "node src/run.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@intone/pitch-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

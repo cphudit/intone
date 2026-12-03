@@ -61,6 +61,22 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4))
 
+  bench:
+    dependencies:
+      '@intone/pitch-core':
+        specifier: workspace:*
+        version: link:../packages/pitch-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4))
+
   packages/pitch-core:
     devDependencies:
       '@types/node':
