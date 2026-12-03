@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Phase 0 shell. The tuner replaces this screen in Phase 3, after the
-  // design brief (docs/design-brief.md) is approved.
+  // Phase 2 shell. The tuner replaces this screen in Phase 3 (design brief:
+  // docs/design-brief.md); until then it only shows that the audio pipeline works.
+  import AudioCheck from './features/audio-check/AudioCheck.svelte';
   import BrandMark from './ui/BrandMark.svelte';
 </script>
 
@@ -9,6 +10,7 @@
   <h1>Intone</h1>
   <p>A private, in-browser pitch trainer for singers.</p>
   <p class="status">Under construction: the tuner arrives in Phase 3.</p>
+  <AudioCheck />
 </main>
 
 <style>

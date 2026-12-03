@@ -34,6 +34,12 @@ function previewHeaders(): Record<string, string> {
     headers['Content-Security-Policy'] = csp.replace(/\s*upgrade-insecure-requests;?/, '');
   }
   delete headers['Strict-Transport-Security'];
+  // The browser tests also run the build without cross-origin isolation, to
+  // exercise the postMessage transport that pages without it fall back to.
+  if (process.env['INTONE_PREVIEW_ISOLATION'] === 'off') {
+    delete headers['Cross-Origin-Opener-Policy'];
+    delete headers['Cross-Origin-Embedder-Policy'];
+  }
   return headers;
 }
 
