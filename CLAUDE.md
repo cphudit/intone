@@ -23,6 +23,7 @@ pnpm check     # lint, typecheck, tests, build, bundle-size budget
 pnpm dev       # http://localhost:5173
 pnpm preview   # production build under the production security headers
 pnpm bench     # regenerate fixtures and score the engines (bench/results.md)
+pnpm e2e       # fake-microphone browser test (Chromium; PW_CHANNEL=msedge uses installed Edge)
 ```
 
 ## Rules that are easy to forget

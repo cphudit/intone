@@ -65,3 +65,29 @@ jobs:
       - name: Show results
         if: always()
         run: cat bench/results.md >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: Fake-microphone browser test (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The fake microphone plays a generated file, so make it, build the app
+      # and test the production build under the production headers. Chromium is
+      # the only browser that can take a file as its microphone.
+      - run: pnpm --filter @intone/bench generate e2e
+      - run: pnpm build
+      - run: pnpm --filter intone-app exec playwright install --with-deps chromium
+      - run: pnpm --filter intone-app e2e

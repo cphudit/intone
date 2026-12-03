@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "size": "node scripts/check-bundle-size.mjs",
     "bench": "pnpm --filter @intone/bench generate && pnpm --filter @intone/bench bench",
+    "e2e": "pnpm --filter @intone/bench generate e2e && pnpm build && pnpm --filter intone-app e2e",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm size"
   },
   "devDependencies": {
