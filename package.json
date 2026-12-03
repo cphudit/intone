@@ -14,6 +14,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "size": "node scripts/check-bundle-size.mjs",
+    "bench": "pnpm --filter @intone/bench generate && pnpm --filter @intone/bench bench",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm size"
   },
   "devDependencies": {

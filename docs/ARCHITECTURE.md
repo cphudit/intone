@@ -20,7 +20,7 @@ framework-free package.
 | Context and mic | `app/src/audio/` (2) | Created inside the tap handler (iOS). `echoCancellation`, `noiseSuppression`, `autoGainControl` off; `getSettings()` read back and a warning chip shown if ignored. |
 | Capture | AudioWorklet (2) | Loaded from a same-origin file, never `blob:`. Copies render quanta into a ring buffer. |
 | Transport | SharedArrayBuffer ring (2) | Needs cross-origin isolation (COOP + COEP). Falls back to transferable `postMessage` buffers. |
-| Detection | `packages/pitch-core` (1) | `estimate(frame, sampleRate) → { hz, clarity, rms }`. Pure, allocation-free in the hot path, tested in Node. |
+| Detection | `packages/pitch-core` (1) | `estimate(frame, sampleRate) → { hz, clarity, rms, centreRms }`. Pure, allocation-free in the hot path, tested in Node. `centreRms` (level of the middle quarter of the window) extends the spec's interface; the tracker's level gate uses it so the gate does not open up to half a window early or late at note edges. |
 | Post-processing | `packages/pitch-core` (1) | 5-frame median in cents, octave-jump guard, note hysteresis, attack tagging. Display smoothing (One-Euro) only for the screen; scoring uses unsmoothed values. |
 | Rendering | `app/src/ui/` (3) | requestAnimationFrame, one canvas, no per-frame DOM nodes or allocations. Stops fully when paused or hidden. |
 

@@ -1,6 +1,6 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-03. This records what was discussed and decided in the
+Last updated 2026-12-03 (Phase 1 close). This records what was discussed and decided in the
 build chat so far, so work can resume in any session.
 
 > [!CAUTION]
@@ -57,7 +57,103 @@ build chat so far, so work can resume in any session.
 | `vite preview` reads `_headers` | So CSP violations appear locally before deploy. `upgrade-insecure-requests` and HSTS are dropped only for local http. |
 | Source maps shipped | Anyone can audit the deployed code against the repository. |
 
-## Next steps (Phase 1: pitch-core and bench)
+## Phase 1 close: what was built and the open item
+
+Built (all committed, `pnpm check` and `pnpm bench` run clean apart from the
+open item):
+
+- `packages/pitch-core`: radix-2 FFT, MPM and YIN engines, `PitchTracker`
+  (level and clarity gates, octave guard, 5-frame median, note hysteresis,
+  attack tagging, One-Euro display smoothing), note naming (letter, solfege,
+  German; sharps or flats). 82 unit tests, including a cross-check of our MPM
+  against pitchy (agrees to under 1 cent).
+- `bench`: deterministic fixture generator (sines, additive voice, vibrato,
+  glides, scoops, staccato; clean, 30/20/10 dB SNR, reverb), mir_eval-style
+  metrics, runner, vocadito fetch with MD5 check, librosa pYIN cross-check.
+  CI has a bench job on the synthetic fixtures.
+- Results: [bench/results.md](../bench/results.md) and
+  [bench/crosscheck.md](../bench/crosscheck.md).
+
+### Decisions made during Phase 1 that you may want to review
+
+1. **`centreRms` added to the engine interface.** The spec's
+   `estimate()` returns `{ hz, clarity, rms }`; it now also returns
+   `centreRms`, the level of the middle quarter of the window. The level gate
+   uses it. Reason: MPM clarity is normalised, so a window that only overlaps
+   a note's edge still looks clear, and a whole-window level passes almost any
+   overlap. Judging the centre halved clean-fixture false alarms (sines 11 to
+   5 %). Easy to revert.
+2. **RPA is the mir_eval definition** (engine pitch candidate on every
+   truth-voiced frame, voicing ignored). A first version of the runner folded
+   the voicing decision into RPA and reported 88.9 %, which understated pitch
+   accuracy and was not the standard definition. Both numbers are reported:
+   RPA 97.5 % and shown accuracy 89.5 %.
+3. **Synthetic notes have equal loudness.** Per-file normalisation made low
+   vowel notes 20 dB quieter than high ones, so "20 dB SNR" meant different
+   things per note and the gate dropped the quiet ones. This was a fixture
+   defect, not an engine one.
+4. **Real recordings get a quiet calibration excerpt.** vocadito tracks start
+   singing within a second, so the tracker's 1 s noise-floor calibration
+   would learn the singing as noise (62.8 % shown accuracy). The benchmark
+   gives each track about 1 s of its own annotated-unvoiced background first,
+   as the app's "stay quiet for a second" start-up step would. Both
+   protocols are reported.
+5. **Sines, gross errors on the raw engine candidate: 45** (informational, not
+   a gate). All fall in the first or last frame of notes below about 110 Hz,
+   where the window holds under two periods. The tracker withholds them, so
+   the shown pitch has none.
+
+### Open item: real-singing voicing false alarm is 7.9 % (target 5 %)
+
+Not met, and not closed by redefining the metric. Diagnosis on vocadito
+(MPM, 40 tracks, 47,344 annotated-unvoiced frames):
+
+- 92 % of false-alarm frames are within 60 ms of annotated voicing, so this is
+  not noise being mistaken for singing.
+- Offset side (after a note) holds about two thirds of them: roughly 2,500 of
+  3,800. Of those, 800 are 30 to 150 ms after the annotated end. That is
+  voice decay and room tail, plus the annotators ending f0 before the sound
+  stops. It is a labelling convention more than a detector error.
+- Onset side: about 1,300, partly window smear (a 43 ms window).
+- librosa pYIN, for reference, has far higher false alarm (35 %): its voicing
+  is very permissive. The target is therefore strict relative to common
+  practice.
+
+Options for you to choose between:
+
+- **A. Accept 7.9 % for now** and state the target honestly as unmet in the
+  README (as it is). Real-singing shown accuracy is 89.5 %.
+- **B. Add a release-tail rule:** after the level falls, drop frames once it
+  is below a fraction (say 6 dB) of the note's recent peak. Targets the
+  offset side directly; costs a few frames at the end of notes and a new
+  parameter. Needs its own validation so it does not eat soft endings.
+- **C. Redefine the criterion** (for example with a 50 ms tolerance around
+  voicing edges, which is common for onset evaluation). This changes the spec,
+  so it needs your decision; I have not done it.
+- **D. Gate on level relative to the phrase** (continuous noise-floor
+  tracking) instead of a fixed 1 s calibration. This would also fix the
+  early-start problem in decision 4, but it changes the spec'd gate.
+
+### Cross-check against librosa pYIN
+
+[bench/crosscheck.md](../bench/crosscheck.md): 75 fixtures, 4 flagged (RPA
+differs by more than 5 points). Mean over the 40 vocadito tracks: MPM 97.6 %,
+YIN 95.8 %, pYIN 98.0 % raw pitch accuracy.
+
+- `sine-0c-snr10`: ours is better (98.5 against 91.5). No action.
+- `vocadito_2`, `vocadito_21`, `vocadito_30`: pYIN is 6 to 7 points better.
+  Investigated: nothing is broken, but there is a real weakness. On these
+  singers MPM sometimes locks onto a harmonic with high clarity: 265 of 4,570
+  frames one octave too high in track 2, and 135 frames a twelfth up (the 3rd
+  harmonic) in track 21. The key-maximum rule at k = 0.9 picks the first
+  NSDF peak within 90 % of the highest, and the tracker's octave guard only
+  folds jumps shorter than 60 ms, so sustained runs get through.
+- Not tuned: k (0.9 is the spec default and is configurable) was left alone,
+  because vocadito is the only real-singing set and tuning on it would
+  overfit. Suggested next step if you want it: sweep k and the YIN threshold on
+  vocadito tracks 1 to 20 and report on 21 to 40.
+
+### Original plan for Phase 1 (done)
 
 The plan for Phase 1, in order:
 

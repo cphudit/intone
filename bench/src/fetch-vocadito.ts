@@ -1,6 +1,6 @@
 /**
- * Fetches the vocadito dataset (Zenodo record 5578807, CC-BY-4.0; Spotify and
- * IRCAM) into test-audio/external/vocadito/. The archive is checked against
+ * Fetches the vocadito dataset (Bittner et al., 2021; Zenodo record 5578807,
+ * CC-BY-4.0) into test-audio/external/vocadito/. The archive is checked against
  * its published MD5 before anything is extracted, and entry paths are
  * validated so a hostile archive cannot write outside the target folder.
  * Nothing here is committed: test-audio/external/ is git-ignored.
@@ -80,4 +80,4 @@ if (!existsSync(resolve(target, 'Audio'))) {
   throw new Error('Unexpected archive layout (no Audio/ folder); extraction was rolled back.');
 }
 console.log(`Extracted ${written} files to ${target}`);
-console.log('Licence: CC-BY-4.0. Salamon et al., "Vocadito", 2021. Not committed to git.');
+console.log('Licence: CC-BY-4.0. Bittner et al., 2021, https://doi.org/10.5281/zenodo.5578807. Not committed to git.');

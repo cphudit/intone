@@ -22,6 +22,7 @@ pnpm install
 pnpm check     # lint, typecheck, tests, build, bundle-size budget
 pnpm dev       # http://localhost:5173
 pnpm preview   # production build under the production security headers
+pnpm bench     # regenerate fixtures and score the engines (bench/results.md)
 ```
 
 ## Rules that are easy to forget
