@@ -279,12 +279,15 @@ test('finds the lowest and highest held notes in the range test and keeps them',
 test('follows the settings: solfège names and an A4 of 432 Hz', async ({ page }) => {
   await page.goto('/');
   await recordReadout(page);
-  await micButton(page).click();
-  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+  // Set the options first: the fixture starts playing the moment the microphone
+  // opens, and changing A4 while listening rebuilds the detector, which has to
+  // calibrate on a second of quiet. On a slow runner that second can land on the
+  // first note, so a live change would make this measurement depend on timing.
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Note names').selectOption('solfege');
   await page.getByLabel('A4 reference pitch (Hz)').fill('432');
   await page.getByLabel('A4 reference pitch (Hz)').press('Tab');
+  await micButton(page).click();
   await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
 
   // The fixture is tuned to A4 = 440, so against 432 its C4 is about 32 cents sharp.
