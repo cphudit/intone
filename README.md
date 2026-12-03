@@ -4,6 +4,8 @@
 
 ![Intone doing the five-note scale exercise: the target line as corridors, the singer's pitch line on top, then the session report](docs/media/demo.gif)
 
+*The demo's "singer" is a generated voice fed in as the microphone, so it is repeatable (`scripts/make-demo.mjs`).*
+
 > **Live demo:** not deployed yet. Run it locally in a minute (see
 > [Quick start](#quick-start)); deploying it takes five more
 > ([docs/LAUNCH.md](docs/LAUNCH.md#deploy)).

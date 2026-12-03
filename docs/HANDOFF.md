@@ -401,8 +401,8 @@ committed locally; pushing still needs the owner's OK each time.
   microphone that sings it), `exercise.png`, `report.png`,
   `social-preview.png`. They are made by `scripts/make-demo.mjs` and
   `scripts/make-social.mjs`; the install icons by `scripts/make-icons.mjs`. The
-  demo singer is a generated fixture (`demo-scale`), not a recording of a person,
-  and the GIF says so nowhere: say so if you reuse it.
+  demo singer is a generated fixture (`demo-scale`), not a recording of a person;
+  the README says so under the GIF, and so should anything that reuses it.
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (a short Contributor Covenant),
   issue templates (bug with browser, device and audio details; feature;
   translation), a pull request template, `CHANGELOG.md`.
