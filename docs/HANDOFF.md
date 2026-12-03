@@ -1,6 +1,6 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-03 (Phase 3 close). This records what was discussed and decided in the
+Last updated 2026-12-03 (Phase 5 close). This records what was discussed and decided in the
 build chat so far, so work can resume in any session.
 
 > [!CAUTION]
@@ -307,6 +307,125 @@ frame was voiced.
 - Contrast was set from the tokens in the brief; it was not re-measured on the
   rendered pages.
 - Lighthouse on the live tuner view, and the sharp and flat glyphs on real devices.
+
+## Phase 4 close: exercises, report, history, recordings, offline
+
+The owner said to carry on through the remaining phases without stopping at
+each one, so Phase 4 was built and Phase 5 followed it. Everything below was
+committed locally; pushing still needs the owner's OK each time.
+
+**Built**
+
+- **`pitch-core`** (pure TypeScript, 28 new tests):
+  - `exercise.ts`: five drills (sustained note, 5-note scale, arpeggio, siren,
+    intervals) as target lines, transposable, with tempo 40 to 140 bpm and a
+    `suggestRoot` that centres a drill in the singer's saved range.
+  - `scoring.ts`: pitch error, bias, time in tune, jitter, vibrato, drift, long
+    tone, a per-note heat strip and a register split. The definitions are in
+    the file header. Tests use hand-computed values: a note held 20 cents sharp
+    scores exactly 20 and a 6 Hz, 30 cent vibrato reads 6.0 Hz and 30 cents.
+  - `feedback.ts`: one sentence per session, picked by fixed rules and returned
+    as a code plus numbers (the app words it, so it can be translated).
+- **App:**
+  - Exercises: pick, transpose (arrow keys), tempo, "hear it" through the
+    reference tone, count-in, sung run scored on the tuner's sample clock,
+    report. The trace draws the target as corridors as wide as the in-tune
+    band, with the next 8 s in view.
+  - History: IndexedDB, a chart, JSON export, a validated import, delete-all.
+  - Recordings: Record button, 3 minute cap, review with an exact scrubber.
+  - PWA: manifest, icons, a small hand-written service worker (offline).
+  - The header tabs and bar now fit phone widths.
+- **Tests:** 117 `pitch-core`, 86 app, 25 bench; 33 browser tests (28 earlier
+  plus: a sung exercise through to the report and history, export/import with a
+  damaged file refused, record and play back with a scrubber, the manifest, and
+  loading offline then starting the microphone from the cache). First-load JS
+  49.6 KB gzip (budget 80). Lighthouse 100 / 100 / 100 (mobile and desktop).
+
+**Decisions and deviations to review**
+
+1. **No schema library.** Imports are checked by hand in
+   `features/history/session-record.ts` (size cap 5 MB, every field, known
+   fields copied only, never throws). The spec names Valibot or Zod; adding
+   either is a runtime dependency, which needs the owner's OK. It is a small,
+   self-contained swap if wanted.
+2. **Hand-written service worker, no `vite-plugin-pwa`.** The spec names the
+   plugin; a 40-line worker plus a build step (`vite.config.ts`) does the same
+   job with no dependency and no Workbox. It precaches every built file in one
+   versioned cache, answers same-origin requests from it, and waits for old
+   tabs to close before taking over. It matches with `ignoreVary` because the
+   preview server sends `Vary: Origin`, which made module scripts miss the
+   cache (found by the offline test).
+3. **Report scoring choices.** A note with vibrato is judged by where it is
+   centred (the vibrato is taken out first and reported on its own). Frames
+   in the first 0.5 s of a note (at most a quarter of it) are the singer
+   arriving and are not scored. Frames the tracker does not call scorable
+   (clarity under 0.9, or the attack) never count; the report says how much of
+   the exercise was heard, and with under 30 % heard the feedback says so
+   instead of scoring.
+4. **Skill bands.** 10 cents or less is "very precise", up to 20 "solid", up to
+   25 "getting close", over 25 "building accuracy". The spec leaves 20 to 25
+   open and says "needs work" for over 25; the wording is softened. The report
+   says the bands are approximate.
+5. **The exercise "hear it" plays the whole drill through the reference tone
+   with detection held**, rather than playing each note while you sing. That
+   keeps the microphone clear of the speakers without needing headphones.
+6. **Recordings** use MediaRecorder (WebM/Opus in Chrome and Firefox, MP4 in
+   Safari) and are decoded for playback. The pitch line is aligned to the audio
+   by the frame clock plus one analysis window (the newest frame lags the
+   audio by about that much).
+7. **Not built:** the audio cue for low-vision users, the staff-view toggle,
+   the "More" sheet on phones (four tabs fit in a row), and sharing a take.
+
+**Not verified**
+
+- Recording and playback on Safari and iOS, and Firefox. The alignment of the
+  pitch line to the audio was checked for working, not measured against what a
+  listener hears.
+- Real singing through an exercise: the browser tests use a synthetic held
+  note, so vibrato, drift and the register split are tested in `pitch-core`
+  but not end to end with a human voice.
+- Installing it on a real phone (Add to Home Screen) and updating it when a new
+  version is deployed (the new worker waits for tabs to close, by design).
+- Storage limits: a 3 minute take is a few MB; the app does not yet warn when
+  the browser's quota is nearly full.
+
+## Phase 5 close: documentation and the launch kit
+
+**Built**
+
+- `README.md` rewritten in the spec's order: the pitch, a demo GIF, three
+  "why" bullets, a features table, shortcuts, accessibility, the accuracy table,
+  quick start, how it works (with a diagram), browser support, known limits,
+  layout, contributing, roadmap and credits.
+- `docs/media/`: `demo.gif` (24 s: the five-note scale against a fake
+  microphone that sings it), `exercise.png`, `report.png`,
+  `social-preview.png`. They are made by `scripts/make-demo.mjs` and
+  `scripts/make-social.mjs`; the install icons by `scripts/make-icons.mjs`. The
+  demo singer is a generated fixture (`demo-scale`), not a recording of a person,
+  and the GIF says so nowhere: say so if you reuse it.
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (a short Contributor Covenant),
+  issue templates (bug with browser, device and audio details; feature;
+  translation), a pull request template, `CHANGELOG.md`.
+- `docs/LAUNCH.md` (deploy, going public, npm, the launch plan),
+  `docs/DEVICE_CHECKLIST.md`, `docs/good-first-issues.md` (15 ideas to file).
+- `packages/pitch-core` has its own README and LICENSE and is ready to publish:
+  `pnpm pack` gives `dist/`, the README and the licence, with `exports` pointing
+  at `dist/`. Use `pnpm publish`, not `npm publish` (only pnpm applies
+  `publishConfig.exports`). Version is still `0.0.0`.
+
+**What only you can do** (all in [LAUNCH.md](LAUNCH.md))
+
+1. Deploy to Cloudflare Pages or Netlify and put the URL in the README.
+2. Make the repository public, turn on private vulnerability reporting, and
+   re-enable CodeQL and Scorecard (`gh workflow enable ...`). Both are disabled
+   now because they fail on a private repository.
+3. Run the device checklist on real phones, then tag `0.1.0`.
+4. File the first issues, set the topics and the social preview, publish
+   `@intone/pitch-core`, and do the launch posts.
+
+**Not done, on purpose:** the GitHub repository settings (topics, social
+preview, public), the issues themselves and the npm publish are outward-facing
+and were left for the owner.
 
 ### Original plan for Phase 1 (done)
 

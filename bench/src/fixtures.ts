@@ -149,6 +149,28 @@ export function e2eHoldFixture(): FixtureSpec {
   return { id: 'e2e-hold', family: 'voice', timbre: 'a', notes, driftCents: 0, seed: 7001, variant: 'clean', name: 'e2e-hold' };
 }
 
+/**
+ * A singer doing the five-note scale at 80 bpm, for the demo recording
+ * (scripts/make-demo.mjs). The exercise starts about 3.3 s after the
+ * microphone opens (a short wait, then a 3 s count-in), and each note lasts
+ * 1.5 s. The notes are a little off, scooped into, and carry a light vibrato,
+ * so the report has something to say. Not part of the benchmark.
+ */
+export function demoFixture(): FixtureSpec {
+  const scale = [60, 62, 64, 65, 67, 65, 64, 62, 60];
+  const offsetCents = [0, 8, -18, 5, 12, 0, -10, 6, 2];
+  const notes: NoteSpec[] = scale.map((midi, i) => ({
+    start: 3.3 + i * 1.5,
+    duration: 1.42,
+    midiAt: (t: number) =>
+      midi +
+      offsetCents[i]! / 100 -
+      0.4 * Math.max(0, 1 - t / 0.1) ** 2 +
+      0.15 * Math.min(1, t / 0.4) * Math.sin(2 * Math.PI * 5.5 * t),
+  }));
+  return { id: 'demo-scale', family: 'voice', timbre: 'a', notes, driftCents: 2, seed: 7100, variant: 'clean', name: 'demo-scale' };
+}
+
 /** Every fixture of the benchmark. */
 export function allFixtures(): FixtureSpec[] {
   const specs: FixtureSpec[] = [];

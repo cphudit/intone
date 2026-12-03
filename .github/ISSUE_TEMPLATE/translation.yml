@@ -1,0 +1,23 @@
+name: Translation
+description: Add or improve a language.
+labels: [translation, good first issue]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Thai, Japanese, Spanish …
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you offering?
+      options: [A new language, A fix to an existing translation, A question about a string]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything about note names, units or wording that differs in your language (for example, what singers there call the notes).

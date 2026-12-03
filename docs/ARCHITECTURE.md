@@ -74,6 +74,22 @@ so the worklet and the detector stop at once, and resumed when it returns.
 The audio ring holds 8 windows (at least 16384 samples), so it scales with the
 sample rate; its reader skips ahead and counts an overrun if it is ever lapped.
 
+**What is stored, and where.** Settings, the last exercise choice and the saved
+range are a few hundred bytes of `localStorage` under `intone.*`. Finished
+sessions (numbers only) and recordings (audio and pitch line) are in one
+IndexedDB database, `intone`. Nothing is written until the singer finishes an
+exercise or presses Record. "Delete all my data" deletes the database and every
+`intone.*` key. An imported history file is checked before anything is kept: a
+5 MB cap, every field validated, only known fields copied, and a damaged file is
+refused whole (`features/history/session-record.ts`).
+
+**Offline.** `app/sw/sw.js` is a service worker the build fills in with the
+list of every built file. It stores them in one cache and answers every
+same-origin GET from it; it never caches anything it fetched itself and never
+touches another origin. A new version waits until every tab on the old one is
+closed, so a running session is never swapped. It is registered through the
+`intone-scripts` Trusted Types policy (`register()` takes a script URL).
+
 **Code rules**, enforced by ESLint (`eslint.config.js`): no `innerHTML`,
 `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`
 or `{@html}`. No inline event handlers or inline scripts (CSP blocks them

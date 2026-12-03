@@ -127,7 +127,9 @@ Each fixture opens with 1 s of background so the noise gate can calibrate. SNR i
 - **Staccato steady-state is empty** because a 90 ms note is almost all attack (the first 80 ms).
 - **Real singing: open item.** The false-alarm target (5 %) is not met. See "Phase 1 close" in [docs/HANDOFF.md](../docs/HANDOFF.md).
 
-## Real singing (vocadito, 40 tracks, CC-BY-4.0)
+## Real singing (vocadito, 40 tracks)
+
+Dataset: Bittner, Pasalo, Bosch, Meseguer Brocal and Rubinstein (2021), *vocadito*, https://doi.org/10.5281/zenodo.5578807, licensed CC-BY-4.0. Not redistributed here.
 
 Most tracks start singing within a second, so they have no quiet lead-in for the noise gate. The first block gives each track about 1 s of its own background (annotated-unvoiced stretches, 150 ms clear of any note), as the start-up step of the app ("stay quiet for a second") would. The second block feeds the audio as it is.
 
