@@ -1,4 +1,11 @@
-import { DEFAULT_MAX_HZ, DEFAULT_MIN_HZ, DEFAULT_WINDOW_SIZE, parabolicShift } from './engine.ts';
+import {
+  CENTRE_FRACTION,
+  DEFAULT_MAX_HZ,
+  DEFAULT_MIN_HZ,
+  DEFAULT_WINDOW_SIZE,
+  centreLevel,
+  parabolicShift,
+} from './engine.ts';
 import type { EngineOptions, PitchEngine, PitchEstimate } from './engine.ts';
 import { Fft, nextPowerOfTwo } from './fft.ts';
 
@@ -42,7 +49,7 @@ export class YinEngine implements PitchEngine {
   private readonly bIm: Float64Array;
   private readonly cumulative: Float64Array;
   private readonly cmnd: Float64Array;
-  private readonly result: PitchEstimate = { hz: null, clarity: 0, rms: 0 };
+  private readonly result: PitchEstimate = { hz: null, clarity: 0, rms: 0, centreRms: 0 };
 
   constructor(options: YinOptions = {}) {
     this.windowSize = options.windowSize ?? DEFAULT_WINDOW_SIZE;
@@ -76,6 +83,7 @@ export class YinEngine implements PitchEngine {
     }
     const sumSquares = cumulative[w]!;
     result.rms = Math.sqrt(sumSquares / w);
+    result.centreRms = centreLevel(frame, w, w / CENTRE_FRACTION);
     if (sumSquares < 1e-12) return result;
 
     const minLag = Math.max(2, Math.floor(sampleRate / this.maxHz));

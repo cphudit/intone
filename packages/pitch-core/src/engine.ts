@@ -9,8 +9,17 @@ export interface PitchEstimate {
   hz: number | null;
   /** 0 to 1. For MPM the height of the chosen NSDF peak; for YIN 1 - CMND. */
   clarity: number;
-  /** Root-mean-square level of the frame, linear (full scale = 1). */
+  /** Root-mean-square level of the whole frame, linear (full scale = 1). */
   rms: number;
+  /**
+   * Level of the middle of the frame only (by default its central quarter).
+   * The tracker's level gate uses this rather than `rms`: a window that
+   * only overlaps a note's edge is still "clear" to a normalised detector, and
+   * a whole-window level lets almost any overlap through, so the gate would
+   * switch on and off up to half a window early or late. Judging the centre
+   * narrows that zone to a few milliseconds.
+   */
+  centreRms: number;
 }
 
 export interface PitchEngine {
@@ -36,8 +45,18 @@ export interface EngineOptions {
 }
 
 export const DEFAULT_WINDOW_SIZE = 2048;
+/** The centre level covers windowSize / this many samples. */
+export const CENTRE_FRACTION = 4;
 export const DEFAULT_MIN_HZ = 60;
 export const DEFAULT_MAX_HZ = 1500;
+
+/** RMS of the central `length` samples of a window of `windowSize`. */
+export function centreLevel(frame: Float32Array, windowSize: number, length: number): number {
+  const start = (windowSize - length) >> 1;
+  let sum = 0;
+  for (let i = start; i < start + length; i++) sum += frame[i]! * frame[i]!;
+  return Math.sqrt(sum / length);
+}
 
 /**
  * Sub-sample position of the extremum of the parabola through three equally

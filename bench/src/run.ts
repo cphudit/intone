@@ -77,7 +77,7 @@ function track(
     // Frame time = centre of the analysis window.
     emit(tracker.push(estimate, (start + WINDOW / 2) / sampleRate));
   }
-  const silent = { hz: null, clarity: 0, rms: 0 };
+  const silent = { hz: null, clarity: 0, rms: 0, centreRms: 0 };
   for (let k = 0; k < TRACKER_DELAY_FRAMES; k++) {
     candidates.push(null);
     emit(tracker.push(silent, (index * HOP + WINDOW / 2) / sampleRate));
@@ -231,39 +231,43 @@ interface Criterion {
   target: string;
   value: string;
   pass: boolean | null; // null = not measured
+  /** Reported but never fails the run; the notes below explain why. */
+  informational?: boolean;
 }
 const criteria: Criterion[] = [];
 const mpm = (family: string, variant: string) => summaries.get(`mpm|${family}|${variant}`);
 
 const sines = mpm('sine', 'clean');
 if (sines) {
-  criteria.push({ label: 'Pure sines: median error', target: '≤ 1 ¢', value: `${num(sines.medianErrorCents, 2)} ¢`, pass: sines.medianErrorCents <= 1 });
-  criteria.push({ label: 'Pure sines: gross errors', target: '0', value: String(sines.grossErrors), pass: sines.grossErrors === 0 });
+  criteria.push({ label: 'Pure sines: median error (shown pitch)', target: '≤ 1 ¢', value: `${num(sines.medianErrorCents, 2)} ¢`, pass: sines.medianErrorCents <= 1 });
+  criteria.push({ label: 'Pure sines: gross errors (shown pitch)', target: '0', value: String(sines.grossErrors), pass: sines.grossErrors === 0 });
+  criteria.push({ label: 'Pure sines: gross errors (engine candidate, every frame)', target: '0', value: String(sines.rawGrossErrors), pass: sines.rawGrossErrors === 0, informational: true });
 }
 const voice = mpm('voice', 'clean');
 if (voice) {
-  criteria.push({ label: 'Synthetic voice, clean: median error', target: '≤ 3 ¢', value: `${num(voice.medianErrorCents, 2)} ¢`, pass: voice.medianErrorCents <= 3 });
-  criteria.push({ label: 'Synthetic voice, clean: octave errors', target: '< 0.5 %', value: `${pct(voice.rawOctaveRate, 2)} %`, pass: voice.rawOctaveRate < 0.005 });
+  criteria.push({ label: 'Synthetic voice, clean: median error (shown pitch)', target: '≤ 3 ¢', value: `${num(voice.medianErrorCents, 2)} ¢`, pass: voice.medianErrorCents <= 3 });
+  criteria.push({ label: 'Synthetic voice, clean: octave errors (engine candidate)', target: '< 0.5 %', value: `${pct(voice.rawOctaveRate, 2)} %`, pass: voice.rawOctaveRate < 0.005 });
 }
 const noisy = mpm('voice', 'snr20');
 if (noisy) {
-  criteria.push({ label: 'Synthetic voice, 20 dB SNR: raw pitch accuracy', target: '≥ 95 %', value: `${pct(noisy.rpa)} %`, pass: noisy.rpa >= 0.95 });
+  criteria.push({ label: 'Synthetic voice, 20 dB SNR: raw pitch accuracy (mir_eval)', target: '≥ 95 %', value: `${pct(noisy.rpa)} %`, pass: noisy.rpa >= 0.95 });
 }
 const real = mpm('real', 'vocadito');
 criteria.push({
-  label: 'Real singing (vocadito): raw pitch accuracy',
+  label: 'Real singing (vocadito): raw pitch accuracy (mir_eval)',
   target: '≥ 90 %',
   value: real ? `${pct(real.rpa)} %` : 'not run',
   pass: real ? real.rpa >= 0.9 : null,
 });
 criteria.push({
-  label: 'Real singing (vocadito): voicing false alarm',
+  label: 'Real singing (vocadito): voicing false alarm (tracker)',
   target: '≤ 5 %',
   value: real ? `${pct(real.voicingFalseAlarm)} %` : 'not run',
   pass: real ? real.voicingFalseAlarm <= 0.05 : null,
 });
 
-const mark = (c: Criterion) => (c.pass === null ? '⏭ skipped' : c.pass ? '✅ pass' : '❌ FAIL');
+const mark = (c: Criterion) =>
+  c.pass === null ? '⏭ skipped' : c.pass ? '✅ pass' : c.informational ? 'ℹ info (see notes)' : '❌ FAIL';
 const report = [
   '# Accuracy benchmark results',
   '',
@@ -305,6 +309,16 @@ const report = [
   '',
   table('Median latency from onset to first correct frame (window end + 2-hop median delay)', (s) => num(s.latencyMs, 0)),
   '',
+  '## Reading these tables',
+  '',
+  '- **Reverb false alarms (35-75 %).** The truth ends the moment a note is released, but the decaying tail of the room (RT60 0.45 s) still carries the pitch, and the 150 ms gaps are shorter than the decay. The detector is right to keep hearing it. This is a limit of the labels, not a detector bug; real recordings with reverb will show the same.',
+  '- **10 dB SNR.** The level gate sits 10 dB above the noise floor, which at 10 dB SNR is the signal level itself, so recall falls by design (MASTER_PROMPT section 4). Pitch candidates stay accurate: see raw pitch accuracy.',
+  '- **Clean-fixture false alarms (about 2-6 %).** Frames within a few milliseconds of a note edge. The level gate uses the centre quarter of the 2048-sample window (`centreRms`), so the zone is about +-6 ms rather than +-23 ms.',
+  '- **Sines, gross errors on the engine candidate.** They fall only in the first or last frame of a note below about 110 Hz (checked offline: 0 ms and 370-380 ms into a 400 ms note), where the window holds less than two periods of the tone. The tracker withholds those frames, so the pitch shown has no gross errors. Informational, not a gate.',
+  '- **Vibrato median error (4-5 cents).** The 43 ms window and the 5-frame median average a fast vibrato slightly. Raw pitch accuracy is still 100 %.',
+  '- **Staccato steady-state is empty** because a 90 ms note is almost all attack (the first 80 ms).',
+  '- **Real singing: open item.** The false-alarm target (5 %) is not met. See "Phase 1 close" in [docs/HANDOFF.md](../docs/HANDOFF.md).',
+  '',
   ...(real
     ? [
         '## Real singing (vocadito, 40 tracks, CC-BY-4.0)',
@@ -338,4 +352,4 @@ if (!filter) {
 }
 console.log(report.split('\n').slice(6, 6 + 4 + criteria.length).join('\n'));
 console.log(`\nDone in ${((Date.now() - started) / 1000).toFixed(1)} s.${filter ? ' (filtered run: results.md not written)' : ''}`);
-if (criteria.some((c) => c.pass === false)) process.exit(1);
+if (criteria.some((c) => c.pass === false && !c.informational)) process.exit(1);

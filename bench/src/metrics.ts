@@ -39,6 +39,8 @@ export interface Stats {
   rawCorrect: number;
   /** Truth voiced, candidate wrong by more than 50 cents but right modulo whole octaves. */
   rawOctave: number;
+  /** Truth voiced, candidate wrong by more than 50 cents (octave errors included). */
+  rawGross: number;
   /** |error| in cents of the candidate on every truth-voiced frame that has one. */
   rawAbsErrors: number[];
   /** Truth voiced and the app shows a pitch. */
@@ -65,6 +67,7 @@ export function emptyStats(): Stats {
     truthUnvoiced: 0,
     rawCorrect: 0,
     rawOctave: 0,
+    rawGross: 0,
     rawAbsErrors: [],
     bothVoiced: 0,
     correct: 0,
@@ -82,6 +85,7 @@ export function mergeStats(into: Stats, other: Stats): void {
   into.truthUnvoiced += other.truthUnvoiced;
   into.rawCorrect += other.rawCorrect;
   into.rawOctave += other.rawOctave;
+  into.rawGross += other.rawGross;
   for (const e of other.rawAbsErrors) into.rawAbsErrors.push(e);
   into.bothVoiced += other.bothVoiced;
   into.correct += other.correct;
@@ -137,7 +141,10 @@ export function evaluate(truth: readonly TruthPoint[], estimate: readonly Estima
         const rawError = cents(near.pitchHz, point.hz);
         stats.rawAbsErrors.push(Math.abs(rawError));
         if (Math.abs(rawError) <= 50) stats.rawCorrect++;
-        else if (octaveResidual(rawError) <= 50) stats.rawOctave++;
+        else {
+          stats.rawGross++;
+          if (octaveResidual(rawError) <= 50) stats.rawOctave++;
+        }
       }
       if (estimated === null) {
         continue;
@@ -191,6 +198,8 @@ export interface Summary {
   rawMedianErrorCents: number;
   /** Octave errors of the engine candidate / truth-voiced. */
   rawOctaveRate: number;
+  /** Frames where the engine candidate is off by more than 50 cents. */
+  rawGrossErrors: number;
   /** Share of truth-voiced frames on which the app shows the right pitch. */
   shownAccuracy: number;
   /** Median |error| of the shown pitch. */
@@ -214,6 +223,7 @@ export function summarize(stats: Stats): Summary {
     rpa: ratio(stats.rawCorrect, stats.truthVoiced),
     rawMedianErrorCents: median(stats.rawAbsErrors),
     rawOctaveRate: ratio(stats.rawOctave, stats.truthVoiced),
+    rawGrossErrors: stats.rawGross,
     shownAccuracy: ratio(stats.correct, stats.truthVoiced),
     medianErrorCents: median(stats.absErrors),
     steadyMedianErrorCents: median(stats.steadyAbsErrors),

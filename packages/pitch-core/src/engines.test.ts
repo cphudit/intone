@@ -72,3 +72,22 @@ describe.each(engines)('%s engine', (_name, make) => {
     expect(estimate.hz === null || estimate.hz <= 500 * 1.01).toBe(true);
   });
 });
+
+describe.each(engines)('%s engine: centre level', (_name, make) => {
+  it('measures the middle of the window, not its edges', () => {
+    const engine = make();
+    const w = engine.windowSize;
+    // Loud in the first quarter only: the whole-window level sees it, the centre does not.
+    const frame = new Float32Array(w);
+    frame.set(sineFrame(220, 48000, w / 4, 0.5));
+    const estimate = engine.estimate(frame, 48000);
+    expect(estimate.rms).toBeGreaterThan(0.1);
+    expect(estimate.centreRms).toBe(0);
+  });
+
+  it('equals the whole-window level for a steady tone', () => {
+    const engine = make();
+    const estimate = engine.estimate(sineFrame(234.375, 48000, engine.windowSize, 0.5), 48000);
+    expect(estimate.centreRms).toBeCloseTo(estimate.rms, 2);
+  });
+});

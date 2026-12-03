@@ -12,14 +12,17 @@ interface Raw {
   hz: number | null;
   clarity: number;
   rms: number;
+  centreRms: number;
 }
 
-const quiet = (n: number, rms = 0.002): Raw[] => Array.from({ length: n }, () => ({ hz: null, clarity: 0, rms }));
+const quiet = (n: number, rms = 0.002): Raw[] =>
+  Array.from({ length: n }, () => ({ hz: null, clarity: 0, rms, centreRms: rms }));
 const sung = (midi: number | ((i: number) => number), n: number, clarity = 0.97, rms = 0.1): Raw[] =>
   Array.from({ length: n }, (_, i) => ({
     hz: midiToHz(typeof midi === 'function' ? midi(i) : midi),
     clarity,
     rms,
+    centreRms: rms,
   }));
 
 /** Feed raw frames, then two silent ones to drain the median delay. */
@@ -101,15 +104,15 @@ describe('PitchTracker clarity gates', () => {
 describe('PitchTracker timing', () => {
   it('returns null twice, then the frame two hops behind', () => {
     const tracker = new PitchTracker({ sampleRate, hopSize: hop });
-    expect(tracker.push({ hz: null, clarity: 0, rms: 0 }, 0)).toBeNull();
-    expect(tracker.push({ hz: null, clarity: 0, rms: 0 }, dt)).toBeNull();
-    const first = tracker.push({ hz: null, clarity: 0, rms: 0 }, 2 * dt);
+    expect(tracker.push({ hz: null, clarity: 0, rms: 0, centreRms: 0 }, 0)).toBeNull();
+    expect(tracker.push({ hz: null, clarity: 0, rms: 0, centreRms: 0 }, dt)).toBeNull();
+    const first = tracker.push({ hz: null, clarity: 0, rms: 0, centreRms: 0 }, 2 * dt);
     expect(first?.time).toBeCloseTo(0, 12);
   });
 
   it('reuses one result object (allocation-free)', () => {
     const tracker = new PitchTracker({ sampleRate, hopSize: hop });
-    const raw = { hz: null, clarity: 0, rms: 0 };
+    const raw = { hz: null, clarity: 0, rms: 0, centreRms: 0 };
     tracker.push(raw, 0);
     tracker.push(raw, dt);
     const a = tracker.push(raw, 2 * dt);
@@ -249,11 +252,29 @@ describe('PitchTracker display smoothing', () => {
 describe('PitchTracker A4 setting', () => {
   it('measures against the configured A4', () => {
     const tracker = new PitchTracker({ sampleRate, hopSize: hop, a4: 415 });
-    const raw = { hz: 415, clarity: 0.97, rms: 0.1 };
+    const raw = { hz: 415, clarity: 0.97, rms: 0.1, centreRms: 0.1 };
     let last: TrackedFrame | null = null;
     quiet(CALIBRATION_FRAMES).forEach((q, i) => tracker.push(q, i * dt));
     for (let i = 0; i < 30; i++) last = tracker.push(raw, (CALIBRATION_FRAMES + i) * dt);
     expect(last!.note).toBe(69);
     expect(last!.cents).toBeCloseTo(0, 6);
+  });
+});
+
+describe('PitchTracker centre-level gate', () => {
+  it('ignores a frame that is loud overall but silent in the middle', () => {
+    const tracker = new PitchTracker({ sampleRate, hopSize: hop });
+    quiet(CALIBRATION_FRAMES).forEach((q, i) => tracker.push(q, i * dt));
+    // A window that only overlaps the edge of a note: loud rms, silent centre.
+    const edge = { hz: midiToHz(60), clarity: 0.97, rms: 0.1, centreRms: 0 };
+    const out: (TrackedFrame | null)[] = [];
+    for (let i = 0; i < 10; i++) out.push(tracker.push(edge, (CALIBRATION_FRAMES + i) * dt));
+    expect(out.filter((f): f is TrackedFrame => f !== null).every((f) => !f.voiced)).toBe(true);
+  });
+
+  it('calibrates on the centre level too', () => {
+    const tracker = new PitchTracker({ sampleRate, hopSize: hop });
+    for (let i = 0; i < CALIBRATION_FRAMES; i++) tracker.push({ hz: null, clarity: 0, rms: 0.5, centreRms: 0.01 }, i * dt);
+    expect(tracker.levelGate).toBeCloseTo(0.01 * 10 ** 0.5, 6);
   });
 });

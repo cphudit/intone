@@ -1,4 +1,11 @@
-import { DEFAULT_MAX_HZ, DEFAULT_MIN_HZ, DEFAULT_WINDOW_SIZE, parabolicShift } from './engine.ts';
+import {
+  CENTRE_FRACTION,
+  DEFAULT_MAX_HZ,
+  DEFAULT_MIN_HZ,
+  DEFAULT_WINDOW_SIZE,
+  centreLevel,
+  parabolicShift,
+} from './engine.ts';
 import type { EngineOptions, PitchEngine, PitchEstimate } from './engine.ts';
 import { Fft, nextPowerOfTwo } from './fft.ts';
 
@@ -40,7 +47,7 @@ export class MpmEngine implements PitchEngine {
   private readonly nsdf: Float64Array;
   /** Lag of each key maximum found in the current frame. */
   private readonly keys: Int32Array;
-  private readonly result: PitchEstimate = { hz: null, clarity: 0, rms: 0 };
+  private readonly result: PitchEstimate = { hz: null, clarity: 0, rms: 0, centreRms: 0 };
 
   constructor(options: MpmOptions = {}) {
     this.windowSize = options.windowSize ?? DEFAULT_WINDOW_SIZE;
@@ -72,6 +79,7 @@ export class MpmEngine implements PitchEngine {
       sumSquares += x * x;
     }
     result.rms = Math.sqrt(sumSquares / w);
+    result.centreRms = centreLevel(frame, w, w / CENTRE_FRACTION);
     // Digital silence: the NSDF would be 0/0.
     if (sumSquares < 1e-12) return result;
 

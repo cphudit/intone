@@ -10,13 +10,14 @@ Each fixture opens with 1 s of background so the noise gate can calibrate. SNR i
 
 | Criterion | Target | Measured | |
 | --- | --- | ---: | --- |
-| Pure sines: median error | ≤ 1 ¢ | 0.01 ¢ | ✅ pass |
-| Pure sines: gross errors | 0 | 0 | ✅ pass |
-| Synthetic voice, clean: median error | ≤ 3 ¢ | 0.38 ¢ | ✅ pass |
-| Synthetic voice, clean: octave errors | < 0.5 % | 0.00 % | ✅ pass |
-| Synthetic voice, 20 dB SNR: raw pitch accuracy | ≥ 95 % | 100.0 % | ✅ pass |
-| Real singing (vocadito): raw pitch accuracy | ≥ 90 % | 97.5 % | ✅ pass |
-| Real singing (vocadito): voicing false alarm | ≤ 5 % | 8.7 % | ❌ FAIL |
+| Pure sines: median error (shown pitch) | ≤ 1 ¢ | 0.01 ¢ | ✅ pass |
+| Pure sines: gross errors (shown pitch) | 0 | 0 | ✅ pass |
+| Pure sines: gross errors (engine candidate, every frame) | 0 | 45 | ℹ info (see notes) |
+| Synthetic voice, clean: median error (shown pitch) | ≤ 3 ¢ | 0.39 ¢ | ✅ pass |
+| Synthetic voice, clean: octave errors (engine candidate) | < 0.5 % | 0.00 % | ✅ pass |
+| Synthetic voice, 20 dB SNR: raw pitch accuracy (mir_eval) | ≥ 95 % | 100.0 % | ✅ pass |
+| Real singing (vocadito): raw pitch accuracy (mir_eval) | ≥ 90 % | 97.5 % | ✅ pass |
+| Real singing (vocadito): voicing false alarm (tracker) | ≤ 5 % | 7.9 % | ❌ FAIL |
 
 ## Pitch accuracy, %
 
@@ -35,12 +36,12 @@ Each fixture opens with 1 s of background so the noise gate can calibrate. SNR i
 
 | Fixture | clean | 30 dB | 20 dB | 10 dB | reverb |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sine | 98.9 / 98.4 | 98.7 / 98.4 | 98.6 / 98.1 | 88.1 / 86.7 | 98.8 / 98.3 |
-| voice | 99.4 / 98.9 | 99.4 / 98.9 | 98.8 / 98.4 | 88.4 / 88.3 | 99.5 / 99.0 |
-| vibrato | 100.0 / 99.7 | 99.9 / 99.7 | 99.7 / 99.6 | 64.0 / 63.9 | 99.7 / 99.6 |
-| glide | 100.0 / 99.8 | 100.0 / 99.6 | 99.8 / 99.4 | 47.7 / 47.9 | 96.8 / 97.8 |
-| scoop | 100.0 / 99.8 | 100.0 / 99.8 | 100.0 / 99.6 | 92.0 / 91.8 | 100.0 / 99.8 |
-| staccato | 100.0 / 99.0 | 100.0 / 99.0 | 100.0 / 97.9 | 63.5 / 62.5 | 100.0 / 99.0 |
+| sine | 98.9 / 98.4 | 98.6 / 98.2 | 97.1 / 96.5 | 90.1 / 88.3 | 98.8 / 98.3 |
+| voice | 99.4 / 98.9 | 99.0 / 98.4 | 97.5 / 96.9 | 91.3 / 90.6 | 99.5 / 99.0 |
+| vibrato | 100.0 / 99.7 | 99.7 / 99.6 | 99.3 / 99.2 | 72.5 / 72.5 | 99.7 / 99.6 |
+| glide | 100.0 / 99.8 | 100.0 / 99.6 | 98.8 / 98.6 | 49.3 / 49.5 | 96.8 / 97.8 |
+| scoop | 100.0 / 99.8 | 100.0 / 99.8 | 98.9 / 98.6 | 94.0 / 93.7 | 100.0 / 99.8 |
+| staccato | 100.0 / 99.0 | 96.9 / 95.8 | 90.6 / 88.5 | 68.8 / 66.7 | 100.0 / 99.0 |
 
 ## Median absolute error, cents
 
@@ -48,22 +49,22 @@ Each fixture opens with 1 s of background so the noise gate can calibrate. SNR i
 
 | Fixture | clean | 30 dB | 20 dB | 10 dB | reverb |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sine | 0.01 / 0.06 | 0.12 / 0.23 | 0.44 / 0.71 | 2.15 / 4.70 | 0.38 / 0.39 |
-| voice | 0.38 / 0.48 | 0.41 / 0.51 | 0.50 / 0.64 | 1.00 / 1.69 | 0.61 / 0.70 |
-| vibrato | 4.31 / 6.48 | 4.34 / 6.51 | 4.29 / 6.53 | 4.24 / 5.35 | 5.44 / 7.90 |
-| glide | 0.87 / 1.58 | 0.89 / 1.56 | 1.02 / 1.66 | 1.43 / 2.21 | 1.51 / 2.85 |
-| scoop | 0.35 / 0.44 | 0.34 / 0.45 | 0.38 / 0.51 | 0.70 / 1.20 | 0.47 / 0.49 |
-| staccato | 0.25 / 0.35 | 0.29 / 0.40 | 0.33 / 0.48 | 0.47 / 1.51 | 0.74 / 0.69 |
+| sine | 0.01 / 0.06 | 0.12 / 0.23 | 0.42 / 0.69 | 2.15 / 4.66 | 0.38 / 0.39 |
+| voice | 0.39 / 0.49 | 0.41 / 0.50 | 0.50 / 0.63 | 0.99 / 1.70 | 0.61 / 0.70 |
+| vibrato | 4.31 / 6.54 | 4.34 / 6.54 | 4.29 / 6.56 | 4.23 / 5.71 | 5.44 / 7.90 |
+| glide | 0.87 / 1.56 | 0.91 / 1.62 | 1.01 / 1.67 | 1.43 / 2.07 | 1.51 / 2.85 |
+| scoop | 0.34 / 0.44 | 0.34 / 0.44 | 0.38 / 0.51 | 0.70 / 1.20 | 0.47 / 0.49 |
+| staccato | 0.23 / 0.33 | 0.28 / 0.39 | 0.28 / 0.47 | 0.45 / 1.51 | 0.74 / 0.69 |
 
 **Median |error|, steady state (after the first 80 ms of each note)** (MPM / YIN)
 
 | Fixture | clean | 30 dB | 20 dB | 10 dB | reverb |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sine | 0.01 / 0.06 | 0.11 / 0.22 | 0.42 / 0.69 | 2.16 / 4.68 | 0.25 / 0.27 |
-| voice | 0.39 / 0.48 | 0.41 / 0.50 | 0.51 / 0.63 | 1.00 / 1.68 | 0.56 / 0.65 |
-| vibrato | 4.49 / 7.10 | 4.44 / 7.06 | 4.47 / 7.21 | 4.48 / 5.76 | 5.85 / 8.64 |
-| glide | 1.08 / 2.14 | 1.10 / 2.13 | 1.17 / 2.14 | 1.55 / 2.40 | 1.79 / 3.57 |
-| scoop | 0.29 / 0.37 | 0.29 / 0.40 | 0.31 / 0.44 | 0.65 / 1.11 | 0.40 / 0.42 |
+| sine | 0.01 / 0.06 | 0.11 / 0.22 | 0.41 / 0.66 | 2.15 / 4.64 | 0.25 / 0.27 |
+| voice | 0.39 / 0.48 | 0.41 / 0.50 | 0.50 / 0.63 | 1.00 / 1.67 | 0.56 / 0.65 |
+| vibrato | 4.50 / 7.10 | 4.44 / 7.14 | 4.46 / 7.22 | 4.46 / 6.00 | 5.85 / 8.64 |
+| glide | 1.08 / 2.14 | 1.13 / 2.13 | 1.16 / 2.14 | 1.50 / 2.09 | 1.79 / 3.57 |
+| scoop | 0.29 / 0.37 | 0.29 / 0.39 | 0.32 / 0.44 | 0.64 / 1.10 | 0.40 / 0.42 |
 | staccato | – / – | – / – | – / – | – / – | – / – |
 
 ## Octave errors, % of voiced frames
@@ -85,23 +86,23 @@ Each fixture opens with 1 s of background so the noise gate can calibrate. SNR i
 
 | Fixture | clean | 30 dB | 20 dB | 10 dB | reverb |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sine | 98.9 / 98.4 | 98.7 / 98.4 | 98.6 / 98.1 | 88.1 / 87.9 | 99.0 / 98.4 |
-| voice | 99.4 / 98.9 | 99.4 / 98.9 | 98.8 / 98.4 | 88.4 / 88.4 | 99.5 / 99.0 |
-| vibrato | 100.0 / 99.7 | 99.9 / 99.7 | 99.9 / 99.7 | 64.8 / 64.8 | 99.7 / 99.7 |
-| glide | 100.0 / 99.8 | 100.0 / 99.6 | 99.8 / 99.4 | 48.3 / 48.3 | 97.2 / 99.0 |
-| scoop | 100.0 / 99.8 | 100.0 / 99.8 | 100.0 / 99.6 | 92.0 / 91.8 | 100.0 / 99.8 |
-| staccato | 100.0 / 99.0 | 100.0 / 99.0 | 100.0 / 97.9 | 63.5 / 62.5 | 100.0 / 99.0 |
+| sine | 98.9 / 98.4 | 98.6 / 98.2 | 97.1 / 96.5 | 90.1 / 89.4 | 99.0 / 98.4 |
+| voice | 99.4 / 98.9 | 99.0 / 98.4 | 97.5 / 96.9 | 91.3 / 90.8 | 99.5 / 99.0 |
+| vibrato | 100.0 / 99.7 | 99.9 / 99.7 | 99.3 / 99.2 | 73.5 / 73.7 | 99.7 / 99.7 |
+| glide | 100.0 / 99.8 | 100.0 / 99.6 | 98.8 / 98.6 | 49.9 / 49.9 | 97.2 / 99.0 |
+| scoop | 100.0 / 99.8 | 100.0 / 99.8 | 98.9 / 98.6 | 94.0 / 93.7 | 100.0 / 99.8 |
+| staccato | 100.0 / 99.0 | 96.9 / 95.8 | 90.6 / 88.5 | 68.8 / 66.7 | 100.0 / 99.0 |
 
 **Voicing false-alarm rate** (MPM / YIN)
 
 | Fixture | clean | 30 dB | 20 dB | 10 dB | reverb |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sine | 11.0 / 6.2 | 8.9 / 4.3 | 4.6 / 0.5 | 0.0 / 0.0 | 77.0 / 77.6 |
-| voice | 10.5 / 6.0 | 8.8 / 4.0 | 4.7 / 0.8 | 0.0 / 0.0 | 68.5 / 68.6 |
-| vibrato | 3.2 / 1.9 | 3.2 / 1.3 | 1.9 / 0.3 | 0.0 / 0.0 | 37.7 / 37.3 |
-| glide | 3.2 / 2.1 | 2.8 / 1.8 | 1.8 / 0.4 | 0.0 / 0.0 | 38.2 / 36.5 |
-| scoop | 5.8 / 3.4 | 4.8 / 2.4 | 2.4 / 0.3 | 0.5 / 0.0 | 47.1 / 44.4 |
-| staccato | 11.9 / 6.8 | 10.5 / 5.8 | 5.4 / 1.7 | 0.0 / 0.0 | 50.0 / 49.7 |
+| sine | 5.1 / 2.8 | 2.0 / 0.6 | 0.9 / 0.3 | 0.0 / 0.0 | 75.3 / 75.7 |
+| voice | 5.9 / 3.4 | 2.4 / 0.7 | 0.9 / 0.4 | 0.0 / 0.0 | 68.5 / 68.6 |
+| vibrato | 1.9 / 0.9 | 0.6 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 36.4 / 37.0 |
+| glide | 2.1 / 1.1 | 0.7 / 0.0 | 0.4 / 0.0 | 0.0 / 0.0 | 36.5 / 35.4 |
+| scoop | 2.9 / 1.3 | 1.1 / 0.3 | 0.8 / 0.3 | 0.0 / 0.0 | 46.3 / 44.7 |
+| staccato | 6.1 / 3.4 | 2.4 / 0.7 | 1.4 / 0.3 | 0.0 / 0.0 | 50.3 / 50.0 |
 
 ## Latency, ms
 
@@ -109,12 +110,22 @@ Each fixture opens with 1 s of background so the noise gate can calibrate. SNR i
 
 | Fixture | clean | 30 dB | 20 dB | 10 dB | reverb |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| sine | 44 / 46 | 44 / 46 | 44 / 47 | 57 / 59 | 44 / 46 |
-| voice | 43 / 46 | 43 / 46 | 43 / 46 | 62 / 62 | 43 / 46 |
-| vibrato | 44 / 46 | 44 / 46 | 44 / 46 | 72 / 72 | 44 / 46 |
-| glide | 41 / 46 | 41 / 47 | 41 / 47 | 377 / 377 | 41 / 46 |
-| scoop | 42 / 43 | 42 / 43 | 42 / 45 | 58 / 58 | 42 / 43 |
-| staccato | 42 / 43 | 42 / 43 | 42 / 43 | 50 / 51 | 42 / 43 |
+| sine | 44 / 46 | 44 / 46 | 44 / 47 | 51 / 54 | 44 / 46 |
+| voice | 43 / 46 | 43 / 46 | 43 / 46 | 51 / 54 | 43 / 46 |
+| vibrato | 44 / 46 | 44 / 46 | 44 / 46 | 55 / 55 | 44 / 46 |
+| glide | 41 / 46 | 41 / 47 | 46 / 47 | 105 / 105 | 41 / 46 |
+| scoop | 42 / 43 | 42 / 43 | 42 / 45 | 50 / 58 | 42 / 43 |
+| staccato | 42 / 43 | 42 / 43 | 42 / 43 | 47 / 49 | 42 / 43 |
+
+## Reading these tables
+
+- **Reverb false alarms (35-75 %).** The truth ends the moment a note is released, but the decaying tail of the room (RT60 0.45 s) still carries the pitch, and the 150 ms gaps are shorter than the decay. The detector is right to keep hearing it. This is a limit of the labels, not a detector bug; real recordings with reverb will show the same.
+- **10 dB SNR.** The level gate sits 10 dB above the noise floor, which at 10 dB SNR is the signal level itself, so recall falls by design (MASTER_PROMPT section 4). Pitch candidates stay accurate: see raw pitch accuracy.
+- **Clean-fixture false alarms (about 2-6 %).** Frames within a few milliseconds of a note edge. The level gate uses the centre quarter of the 2048-sample window (`centreRms`), so the zone is about +-6 ms rather than +-23 ms.
+- **Sines, gross errors on the engine candidate.** They fall only in the first or last frame of a note below about 110 Hz (checked offline: 0 ms and 370-380 ms into a 400 ms note), where the window holds less than two periods of the tone. The tracker withholds those frames, so the pitch shown has no gross errors. Informational, not a gate.
+- **Vibrato median error (4-5 cents).** The 43 ms window and the 5-frame median average a fast vibrato slightly. Raw pitch accuracy is still 100 %.
+- **Staccato steady-state is empty** because a 90 ms note is almost all attack (the first 80 ms).
+- **Real singing: open item.** The false-alarm target (5 %) is not met. See "Phase 1 close" in [docs/HANDOFF.md](../docs/HANDOFF.md).
 
 ## Real singing (vocadito, 40 tracks, CC-BY-4.0)
 
@@ -122,8 +133,8 @@ Most tracks start singing within a second, so they have no quiet lead-in for the
 
 | Engine | Calibration | RPA % | Shown accuracy % | Median ¢ | Octave % | Voicing recall % | False alarm % |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| mpm | 1 s quiet excerpt | 97.5 | 88.9 | 3.4 | 1.08 | 91.1 | 8.7 |
-| mpm | none (as recorded) | 97.5 | 62.8 | 3.2 | 1.08 | 64.2 | 5.3 |
-| yin | 1 s quiet excerpt | 95.7 | 87.2 | 4.2 | 1.90 | 90.8 | 8.7 |
-| yin | none (as recorded) | 95.7 | 61.6 | 4.1 | 1.90 | 64.1 | 5.3 |
+| mpm | 1 s quiet excerpt | 97.5 | 89.5 | 3.4 | 1.08 | 91.7 | 7.9 |
+| mpm | none (as recorded) | 97.5 | 64.7 | 3.2 | 1.08 | 66.3 | 5.2 |
+| yin | 1 s quiet excerpt | 95.7 | 87.8 | 4.3 | 1.90 | 91.4 | 7.9 |
+| yin | none (as recorded) | 95.7 | 63.6 | 4.1 | 1.90 | 66.2 | 5.2 |
 

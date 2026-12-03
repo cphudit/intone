@@ -183,14 +183,17 @@ export class PitchTracker {
    */
   push(estimate: PitchEstimate, time: number): TrackedFrame | null {
     const rms = estimate.rms;
+    // The gate looks at the middle of the window, so that a window that merely
+    // overlaps the edge of a note is not let through (see PitchEstimate.centreRms).
+    const level = estimate.centreRms;
 
     // 1. Level gate. The first calibrationFrames frames only listen.
     if (this.frames < this.calibrationFrames) {
-      this.calibrationRms[this.frames] = rms;
+      this.calibrationRms[this.frames] = level;
       this.frames++;
       if (this.frames === this.calibrationFrames) this.finishCalibration();
     }
-    const loudEnough = rms >= this.gate;
+    const loudEnough = level >= this.gate;
     const voiced =
       loudEnough && estimate.hz !== null && estimate.hz > 0 && estimate.clarity >= this.displayClarity;
 
@@ -220,7 +223,7 @@ export class PitchTracker {
   }
 
   /**
-   * Noise floor = median frame level over the calibration period (robust
+   * Noise floor = median centre level over the calibration period (robust
    * against a singer who starts a little early), then + the margin.
    */
   private finishCalibration(): void {
