@@ -67,6 +67,35 @@ describe('DetectorLoop', () => {
     expect(after.length).toBeGreaterThan(20);
   });
 
+  it('keeps its time stamps true to the sample clock after the ring skips ahead', () => {
+    const config = analysisConfigFor(RATE);
+    const buffer = new ArrayBuffer(SampleRing.byteLength(config.ringCapacity));
+    const producer = new SampleRing(buffer, config.ringCapacity);
+    const frames: TrackedFrame[] = [];
+    const ring = new SampleRing(buffer, config.ringCapacity);
+    const loop = new DetectorLoop(config, ring, (frame) => frames.push({ ...frame }));
+    // Two seconds arrive while the detector is stalled: far more than the ring holds.
+    let written = 0;
+    for (const block of quanta(2, 0.5, 330)) {
+      producer.write(block);
+      written += block.length;
+    }
+    loop.drain();
+    expect(ring.overruns).toBe(1);
+    expect(ring.skipped).toBeGreaterThan(0);
+    // Audio keeps arriving and the detector keeps up again.
+    for (const block of quanta(0.3, 0, 330)) {
+      producer.write(block);
+      written += block.length;
+      loop.drain();
+    }
+    // Without the correction the last frame would be stamped a few hops after
+    // time 0; it must land within a window of the newest sample.
+    const last = frames[frames.length - 1]!;
+    expect(last.time).toBeGreaterThan((written - 2 * config.windowSize) / RATE);
+    expect(last.time).toBeLessThan(written / RATE);
+  });
+
   it('reports the cost per window', () => {
     const config = analysisConfigFor(RATE);
     const buffer = new ArrayBuffer(SampleRing.byteLength(16384));

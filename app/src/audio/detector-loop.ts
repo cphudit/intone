@@ -61,8 +61,11 @@ export class DetectorLoop {
     let processed = 0;
     while (this.ring.peek(this.window)) {
       const started = this.now();
+      // The ring may have skipped ahead (a stall), so add what it skipped to keep
+      // the time stamp true to the sample clock.
+      const start = this.windowStart + this.ring.skipped;
       const estimate = this.muted ? SILENT : this.engine.estimate(this.window, sampleRate);
-      const frame = this.tracker.push(estimate, (this.windowStart + windowSize / 2) / sampleRate);
+      const frame = this.tracker.push(estimate, (start + windowSize / 2) / sampleRate);
       if (frame) this.onFrame(frame);
       const elapsed = this.now() - started;
       this.totalMs += elapsed;

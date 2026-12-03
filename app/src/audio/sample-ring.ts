@@ -19,6 +19,8 @@ export class SampleRing {
   readonly capacity: number;
   /** Times the consumer fell more than one ring behind and skipped ahead. */
   overruns = 0;
+  /** Samples those skips jumped over, so a caller can keep its clock true. */
+  skipped = 0;
   private readonly header: Int32Array;
   private readonly data: Float32Array;
   private readonly mask: number;
@@ -77,7 +79,9 @@ export class SampleRing {
     if (behind > this.capacity - 2 * 128) {
       // The oldest samples may be mid-overwrite. Keep one window's worth, which
       // is what the caller was about to read anyway, and carry on from there.
-      this.readPos = (written - out.length) | 0;
+      const resumeAt = (written - out.length) | 0;
+      this.skipped += (resumeAt - this.readPos) | 0;
+      this.readPos = resumeAt;
       behind = out.length;
       this.overruns++;
     }

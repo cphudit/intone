@@ -5,7 +5,7 @@
  * ring of its own, so detection reads the same way either way.
  */
 import { DetectorLoop } from './detector-loop.ts';
-import { FRAME_RING_CAPACITY, SAMPLE_RING_CAPACITY } from './protocol.ts';
+import { FRAME_RING_CAPACITY } from './protocol.ts';
 import type { FromWorker, ToWorker } from './protocol.ts';
 import { FRAME_STRIDE, FrameRing, encodeFrame } from './frame-ring.ts';
 import { SampleRing } from './sample-ring.ts';
@@ -22,7 +22,8 @@ let loop: DetectorLoop | null = null;
 
 function start(message: Extract<ToWorker, { type: 'init' }>): void {
   const { config, samples, frames, port } = message;
-  const ring = new SampleRing(samples ?? new ArrayBuffer(SampleRing.byteLength(SAMPLE_RING_CAPACITY)), SAMPLE_RING_CAPACITY);
+  const capacity = config.ringCapacity;
+  const ring = new SampleRing(samples ?? new ArrayBuffer(SampleRing.byteLength(capacity)), capacity);
   const frameRing = frames ? new FrameRing(frames, FRAME_RING_CAPACITY) : null;
 
   const detector = new DetectorLoop(config, ring, (frame) => {

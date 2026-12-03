@@ -177,15 +177,16 @@ Built (all in `app/src/audio/`, one module per stage):
 - A temporary readout (`features/audio-check`) so the pipeline can be seen
   working. The tuner UI of Phase 3 replaces it.
 
-Tests: 39 unit tests in `app/src/audio` (rings, detector loop, stop policy,
-errors, config) and a Playwright suite (`pnpm e2e`, 18 tests, Chromium only)
+Tests: 41 unit tests in `app/src/audio` (rings, detector loop, stop policy,
+errors, config) and a Playwright suite (`pnpm e2e`, 20 tests, Chromium only)
 that runs the production build under the production headers with a fake
 microphone playing `e2e-triad.wav`. It checks the notes read C4, E4 and G4, in
 that order, with a median error under 5 cents, nothing shown before the first
-note, no console error (so no CSP or Trusted Types violation), and that every
-track has ended after Pause. It runs at the device rate, 48, 44.1 and 16 kHz,
-over both transports, plus the error messages, a sample-rate change and 30 s in
-a hidden tab.
+note, no console error (so no CSP or Trusted Types violation), no ring
+overrun, and that every track has ended after Pause. It runs at the device rate, 48, 44.1 and 16 kHz,
+over both transports, plus the error messages, a sample-rate change, the audio
+thread suspending while the tab is hidden, and the microphone released after
+30 s hidden.
 
 ### Decisions in Phase 2 that you may want to review
 
@@ -206,6 +207,15 @@ a hidden tab.
    request a 48 kHz context and re-read the rate it really gets.
 
 ### Not verified
+
+- **Mic sound to pixel, 60 ms budget: not measured, and probably not met at the
+  spec'd settings.** At 48 kHz the centre of a 2048-sample window is 21 ms old
+  when the window completes, the 5-frame median emits two hops (21 ms) later,
+  and the hop grid adds up to 11 ms, the animation frame up to 17 ms and the
+  device and context latency a few more. That is about 45 ms before the
+  device, 60 to 80 ms with it. Changing the window or the median is your call
+  (a 3-frame median saves 11 ms, a 1024 window 11 ms more, at a cost in
+  accuracy); I left both as specified.
 
 - Firefox and Safari (including iOS): no fake-microphone feed exists there, so
   the suite is Chromium-only. The worklet gets its port to the worker by

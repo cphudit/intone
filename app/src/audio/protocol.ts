@@ -3,8 +3,6 @@ import type { DetectorStats } from './detector-loop.ts';
 
 /** Frames kept in the result ring: about 2.8 s at 90 frames/s, far more than a render frame needs. */
 export const FRAME_RING_CAPACITY = 256;
-/** Samples in the sample ring: 8 analysis windows of 2048, so the worker can stall for ~170 ms. */
-export const SAMPLE_RING_CAPACITY = 16384;
 
 /** Main thread to the detector worker. */
 export type ToWorker =

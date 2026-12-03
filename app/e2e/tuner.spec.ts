@@ -109,6 +109,9 @@ for (const rate of RATES) {
 
   expect(problems).toEqual([]);
 
+  // The reader must never have been lapped: a lap means the ring was too small or the worker stalled.
+  await expect(page.getByTestId('overruns')).toHaveText('0');
+
   // The detector's cost per hop is part of the Phase 2 report.
   const cost = await page.getByTestId('detector-cost').innerText();
   testInfo.annotations.push({ type: 'detector cost', description: cost });
@@ -168,6 +171,46 @@ test('rebuilds the detector when the context reports a new sample rate, and keep
   await expect(page.getByTestId('status')).toHaveText('running');
   await expect(page.getByTestId('detector-cost')).toContainText('ms mean');
   expect(problems).toEqual([]);
+});
+
+/** Keep a handle on the AudioContext the page creates. Test-only. */
+async function captureContext(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const Native = window.AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options: AudioContextOptions = {}) {
+        super(options);
+        (window as unknown as { __context: AudioContext }).__context = this;
+      }
+    };
+  });
+}
+
+const contextState = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __context: AudioContext }).__context.state as string);
+
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { value, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
+test('stops the audio thread while the tab is hidden and restarts it on return', async ({ page }) => {
+  await captureContext(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByTestId('status')).toHaveText('running');
+  await expect.poll(() => contextState(page)).toBe('running');
+
+  await setHidden(page, true);
+  await expect.poll(() => contextState(page)).toBe('suspended');
+  // The suspension must stick: nothing resumes the context while the tab is hidden.
+  await page.waitForTimeout(500);
+  expect(await contextState(page)).toBe('suspended');
+
+  await setHidden(page, false);
+  await expect.poll(() => contextState(page)).toBe('running');
+  await expect(page.getByTestId('status')).toHaveText('running');
 });
 
 test('releases the microphone after 30 seconds in a hidden tab', async ({ page }) => {

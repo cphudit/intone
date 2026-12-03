@@ -16,7 +16,7 @@ import { AUDIO_CONSTRAINTS, describeMicError, ignoredProcessing, rememberDeviceI
 import type { MicProblem } from './devices.ts';
 import type { DetectorStats } from './detector-loop.ts';
 import { FRAME_STRIDE, FrameRing } from './frame-ring.ts';
-import { FRAME_RING_CAPACITY, SAMPLE_RING_CAPACITY } from './protocol.ts';
+import { FRAME_RING_CAPACITY } from './protocol.ts';
 import type { FromWorker, ToWorker, ToWorklet } from './protocol.ts';
 import { SampleRing } from './sample-ring.ts';
 import { StopPolicy } from './stop-policy.ts';
@@ -233,7 +233,7 @@ export class AudioSession {
   private buildPipeline(ctx: AudioContext, stream: MediaStream): Pipeline {
     const config = analysisConfigFor(ctx.sampleRate, this.options);
     const shared = crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined';
-    const samples = shared ? new SharedArrayBuffer(SampleRing.byteLength(SAMPLE_RING_CAPACITY)) : null;
+    const samples = shared ? new SharedArrayBuffer(SampleRing.byteLength(config.ringCapacity)) : null;
     const framesBuffer = shared
       ? new SharedArrayBuffer(FrameRing.byteLength(FRAME_RING_CAPACITY))
       : new ArrayBuffer(FrameRing.byteLength(FRAME_RING_CAPACITY));
@@ -247,7 +247,7 @@ export class AudioSession {
       outputChannelCount: [1],
       channelCount: 1,
       channelCountMode: 'explicit',
-      processorOptions: { samples, capacity: SAMPLE_RING_CAPACITY, hop: config.hopSize },
+      processorOptions: { samples, capacity: config.ringCapacity, hop: config.hopSize },
     });
     node.port.postMessage({ type: 'port', port: channel.port1 } satisfies ToWorklet, [channel.port1]);
 
@@ -322,7 +322,10 @@ export class AudioSession {
       'visibilitychange',
       () => {
         this.policy.visibilityChanged(performance.now(), document.hidden);
-        if (!document.hidden) this.recover(ctx);
+        // Nothing is shown while the tab is hidden, so stop the audio thread and
+        // the detector with it; the microphone itself is released by the policy.
+        if (document.hidden) void ctx.suspend().catch(() => undefined);
+        else this.recover(ctx);
       },
       { signal },
     );
@@ -348,7 +351,8 @@ export class AudioSession {
    * now runs at another sample rate (iOS after headphones connect).
    */
   private recover(ctx: AudioContext): void {
-    if (ctx !== this.ctx) return;
+    // A hidden tab stays suspended; coming back to it calls this again.
+    if (ctx !== this.ctx || document.hidden) return;
     if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') void ctx.resume().catch(() => undefined);
     const stream = this.stream;
     if (stream && this.pipeline && ctx.sampleRate !== this.pipeline.config.sampleRate) {

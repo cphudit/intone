@@ -67,7 +67,10 @@ more permissive policy of its own.
 released when the user pauses, after 5 minutes without a voiced frame, and
 when the tab has been hidden for 30 seconds (`stop-policy.ts`; one 1 Hz timer
 that exists only while the microphone is open). A released microphone needs a
-tap to start again.
+tap to start again. The AudioContext is suspended the moment the tab is hidden,
+so the worklet and the detector stop at once, and resumed when it returns.
+The audio ring holds 8 windows (at least 16384 samples), so it scales with the
+sample rate; its reader skips ahead and counts an overrun if it is ever lapped.
 
 **Code rules**, enforced by ESLint (`eslint.config.js`): no `innerHTML`,
 `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`

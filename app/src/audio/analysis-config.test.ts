@@ -15,6 +15,12 @@ describe('analysisConfigFor', () => {
     expect(analysisConfigFor(384000)).toMatchObject({ windowSize: 16384, hopSize: 4096 });
   });
 
+  it('sizes the ring at 8 windows, never under 16384 samples', () => {
+    expect(analysisConfigFor(48000).ringCapacity).toBe(16384);
+    expect(analysisConfigFor(16000).ringCapacity).toBe(16384);
+    expect(analysisConfigFor(384000).ringCapacity).toBe(131072);
+  });
+
   it('narrows the search range when too few samples would fall in a period', () => {
     expect(analysisConfigFor(16000).maxHz).toBe(1000);
     expect(analysisConfigFor(8000).maxHz).toBe(500);

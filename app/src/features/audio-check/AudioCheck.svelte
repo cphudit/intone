@@ -93,6 +93,8 @@
           —
         {/if}
       </dd>
+      <dt>Overruns</dt>
+      <dd data-testid="overruns">{detector ? detector.overruns : '—'}</dd>
     </dl>
   {/if}
 </section>
