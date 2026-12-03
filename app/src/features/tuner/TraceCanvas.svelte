@@ -4,7 +4,7 @@
   import { t } from '../../i18n/index.ts';
   import { settings } from '../settings/settings.svelte.ts';
   import { tuner } from './controller.svelte.ts';
-  import { TraceRenderer } from './trace-renderer.ts';
+  import { FREE_NOW_FRACTION, TraceRenderer } from './trace-renderer.ts';
 
   let canvas: HTMLCanvasElement;
   let renderer: TraceRenderer | null = null;
@@ -13,7 +13,7 @@
     noteName(midi, { naming: settings.value.naming, accidental: settings.value.accidental });
 
   function drawIdle(): void {
-    renderer?.draw({ now: 0, heldNote: Number.NaN, tolerance: settings.value.tolerance, reducedMotion: false });
+    renderer?.draw({ now: 0, heldNote: Number.NaN, tolerance: settings.value.tolerance, reducedMotion: false, targets: null, focusMidi: Number.NaN, nowFraction: FREE_NOW_FRACTION });
   }
 
   onMount(() => {

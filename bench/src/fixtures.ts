@@ -138,6 +138,17 @@ export function e2eTriadFixture(): FixtureSpec {
   return { id: 'e2e-triad', family: 'voice', timbre: 'a', notes, driftCents: 0, seed: 7000, variant: 'clean', name: 'e2e-triad' };
 }
 
+/**
+ * One long C4 for the exercise browser test. It opens with 1.2 s of room tone
+ * (the noise calibration needs a quiet second), then holds the note for 12 s,
+ * so a sustained-note exercise that starts a second or two after the
+ * microphone opens sits wholly inside it, whatever the machine's speed.
+ */
+export function e2eHoldFixture(): FixtureSpec {
+  const notes: NoteSpec[] = [{ start: 1.2, duration: 12, midiAt: constant(60) }];
+  return { id: 'e2e-hold', family: 'voice', timbre: 'a', notes, driftCents: 0, seed: 7001, variant: 'clean', name: 'e2e-hold' };
+}
+
 /** Every fixture of the benchmark. */
 export function allFixtures(): FixtureSpec[] {
   const specs: FixtureSpec[] = [];

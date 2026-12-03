@@ -13,7 +13,7 @@ export type { Accidental, NoteNameOptions, NoteNaming } from './note-name.ts';
 export { Fft, nextPowerOfTwo } from './fft.ts';
 export { RangeFinder } from './range-finder.ts';
 export type { RangeFinderOptions, VocalRange } from './range-finder.ts';
-export { DEFAULT_BPM, EXERCISE_KINDS, INTERVAL_SIZES, MAX_BPM, MIN_BPM, buildExercise, exerciseSpan, suggestRoot, targetAt } from './exercise.ts';
+export { DEFAULT_BPM, EXERCISE_KINDS, INTERVAL_SIZES, MAX_BPM, MAX_ROOT, MIN_BPM, MIN_ROOT, buildExercise, exerciseSpan, suggestRoot, targetAt } from './exercise.ts';
 export type { ExerciseKind, ExerciseOptions, ExercisePlan, TargetSegment } from './exercise.ts';
 export { scoreExercise } from './scoring.ts';
 export type { NoteScore, ScoreFrame, ScoreOptions, SessionScore, VibratoReading } from './scoring.ts';

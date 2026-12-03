@@ -9,7 +9,8 @@ import { announcement } from './advice.ts';
 import { TraceHistory } from './history.ts';
 import { Spring } from './spring.ts';
 import { ReferenceTone } from './tone.ts';
-import type { TraceRenderer } from './trace-renderer.ts';
+import { FREE_NOW_FRACTION } from './trace-renderer.ts';
+import type { TraceRenderer, TraceTarget } from './trace-renderer.ts';
 
 const HISTORY_POINTS = 2048;
 /** The last note stays on screen, faded, this long after the voice stops. */
@@ -18,6 +19,8 @@ const FADE_SECONDS = 1.5;
 const ANNOUNCE_SECONDS = 1.5;
 /** The scroll clock never runs further ahead of the newest frame than this. */
 const MAX_LEAD_SECONDS = 0.05;
+/** During an exercise the now line sits left of centre, so the next notes of the target line are in view. */
+const EXERCISE_NOW_FRACTION = 0.3;
 
 export interface LiveReading {
   /** A note is on screen (maybe faded). */
@@ -31,6 +34,9 @@ export interface LiveReading {
   hz: number | null;
   clarity: number;
 }
+
+/** Called for every analysed frame, in order. `scorable` frames are clear enough to score and past the attack. */
+export type FrameSink = (time: number, midi: number, scorable: boolean) => void;
 
 const EMPTY: LiveReading = { hasNote: false, live: false, name: '—', octave: null, cents: null, hz: null, clarity: 0 };
 
@@ -62,6 +68,15 @@ export class TunerController {
   rangeResult = $state.raw<{ lowest: number | null; highest: number | null }>({ lowest: null, highest: null });
   savedRange = $state.raw<SavedRange | null>(loadRange());
 
+  /** An exercise listens here: every frame, and the scroll clock once per paint. Plain fields, so no reactivity cost per frame. */
+  frameSink: FrameSink | null = null;
+  paintSink: ((now: number) => void) | null = null;
+  /** Called when the microphone stops, however it stops. */
+  stoppedSink: (() => void) | null = null;
+  /** An exercise's target line and where to keep the view, read by the renderer on every paint. */
+  targets: readonly TraceTarget[] | null = null;
+  focusMidi = NaN;
+
   private renderer: TraceRenderer | null = null;
   private frameRequest = 0;
   private lastFrameTime = 0;
@@ -80,7 +95,11 @@ export class TunerController {
     this.session.subscribe(() => {
       this.audio = this.session.getState();
       if (this.audio.status === 'running') this.startLoop();
-      else this.endLoop();
+      else {
+        this.endLoop();
+        // 'starting' is the way in, not a stop.
+        if (this.audio.status !== 'starting') this.stoppedSink?.();
+      }
     });
   }
 
@@ -201,6 +220,7 @@ export class TunerController {
       this.lastFrameTime = time;
       this.lastFramePerf = perf;
       this.lastFrameVoiced = voiced;
+      this.frameSink?.(time, record[Field.Midi]!, scorable);
       if (voiced) {
         this.lastVoicedTime = time;
         this.heldNote = note;
@@ -215,6 +235,7 @@ export class TunerController {
     // by the wall clock between frames so the trace moves smoothly at 60 fps.
     const lead = Math.min(MAX_LEAD_SECONDS, (perf - this.lastFramePerf) / 1000);
     const now = this.lastFrameTime + lead;
+    this.paintSink?.(now);
 
     if (haveVoiced) {
       const record = this.newestVoiced;
@@ -249,6 +270,9 @@ export class TunerController {
       heldNote: this.reading.live ? this.heldNote : NaN,
       tolerance: settings.value.tolerance,
       reducedMotion: reduced,
+      targets: this.targets,
+      focusMidi: this.focusMidi,
+      nowFraction: this.targets ? EXERCISE_NOW_FRACTION : FREE_NOW_FRACTION,
     });
     this.frameRequest = requestAnimationFrame(this.paint);
   };

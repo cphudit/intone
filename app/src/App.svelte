@@ -1,6 +1,9 @@
 <script lang="ts">
   import { stopMessage } from './audio/audio-session.ts';
   import { t } from './i18n/index.ts';
+  import ExercisesView from './features/exercises/ExercisesView.svelte';
+  import { exercise } from './features/exercises/runner.svelte.ts';
+  import HistoryView from './features/history/HistoryView.svelte';
   import RangeView from './features/range/RangeView.svelte';
   import SettingsPanel from './features/settings/SettingsPanel.svelte';
   import { settings } from './features/settings/settings.svelte.ts';
@@ -9,7 +12,7 @@
   import BrandMark from './ui/BrandMark.svelte';
   import Icon from './ui/Icon.svelte';
 
-  type View = 'tuner' | 'range';
+  type View = 'tuner' | 'exercises' | 'range' | 'history';
   let view = $state<View>('tuner');
   let settingsOpen = $state(false);
   let settingsButton: HTMLButtonElement;
@@ -58,9 +61,15 @@
     const target = event.target as HTMLElement | null;
     if (target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === ' ') {
+    if (view === 'exercises' && exercise.phase === 'setup' && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
-      toggleMic();
+      exercise.transpose(event.key === 'ArrowUp' ? 1 : -1);
+    } else if (event.key === ' ') {
+      event.preventDefault();
+      // On the exercises screen Space starts or stops the exercise, which opens and closes the microphone with it.
+      if (view === 'exercises' && exercise.phase === 'setup') exercise.begin();
+      else if (view === 'exercises' && ['waiting', 'countIn', 'singing'].includes(exercise.phase)) exercise.cancel();
+      else toggleMic();
     } else if (event.key === 'd' || event.key === 'D') {
       void toggleDrone();
     }
@@ -77,7 +86,9 @@
     </div>
     <nav aria-label={t('nav.label')}>
       <button type="button" class="tab" aria-current={view === 'tuner' ? 'page' : undefined} onclick={() => (view = 'tuner')}>{t('nav.tuner')}</button>
+      <button type="button" class="tab" aria-current={view === 'exercises' ? 'page' : undefined} onclick={() => (view = 'exercises')}>{t('nav.exercises')}</button>
       <button type="button" class="tab" aria-current={view === 'range' ? 'page' : undefined} onclick={() => (view = 'range')}>{t('nav.range')}</button>
+      <button type="button" class="tab" aria-current={view === 'history' ? 'page' : undefined} onclick={() => (view = 'history')}>{t('nav.history')}</button>
     </nav>
     <p class="mic-chip" class:on={micOn} data-testid="mic-chip">
       <span class="dot" aria-hidden="true"></span>{micOn ? t('mic.on') : t('mic.off')}
@@ -87,6 +98,10 @@
   <main>
     {#if view === 'tuner'}
       <TunerView />
+    {:else if view === 'exercises'}
+      <ExercisesView />
+    {:else if view === 'history'}
+      <HistoryView />
     {:else}
       <RangeView />
     {/if}

@@ -14,6 +14,14 @@ interface Palette {
   mono: string;
 }
 
+/** A stretch of an exercise's target line, in seconds on the same clock as the frames. */
+export interface TraceTarget {
+  start: number;
+  end: number;
+  fromMidi: number;
+  toMidi: number;
+}
+
 export interface TraceFrameState {
   /** Seconds on the sample clock of the newest point. */
   now: number;
@@ -23,12 +31,18 @@ export interface TraceFrameState {
   tolerance: number;
   /** Scroll in whole-second steps instead of continuously. */
   reducedMotion: boolean;
+  /** An exercise's target line, drawn as corridors the width of the tolerance. Null in free singing. */
+  targets: readonly TraceTarget[] | null;
+  /** Keep this note at the centre of the view instead of following the voice. NaN to follow the voice. */
+  focusMidi: number;
+  /** Where the "now" line sits across the plot, 0 to 1. Free singing keeps it near the right edge; an exercise moves it left to show what is coming. */
+  nowFraction: number;
 }
 
 const RAIL_WIDTH = 48;
 const SECONDS = 12;
-/** The newest point sits here, as a fraction of the plot width; the rest is room to the right. */
-const NOW_FRACTION = 0.88;
+/** In free singing the newest point sits here, as a fraction of the plot width; the rest is room to the right. */
+export const FREE_NOW_FRACTION = 0.88;
 /** Semitones visible top to bottom. */
 const SPAN = 16;
 /** A gap this long between points breaks the line. */
@@ -100,12 +114,14 @@ export class TraceRenderer {
     const { width, height, palette } = this;
     const dt = Number.isNaN(this.lastNow) ? 0 : Math.max(0, state.now - this.lastNow);
     this.lastNow = state.now;
-    this.followVoice(dt);
+    if (Number.isNaN(state.focusMidi)) this.followVoice(dt);
+    else this.centre = state.focusMidi;
 
     const plotX = RAIL_WIDTH;
     const plotWidth = width - RAIL_WIDTH;
-    const nowX = plotX + plotWidth * NOW_FRACTION;
-    const pxPerSecond = (nowX - plotX) / SECONDS;
+    const nowX = plotX + plotWidth * state.nowFraction;
+    // The scale is fixed: 12 seconds fill the part of the plot a free-singing trace uses.
+    const pxPerSecond = (plotWidth * FREE_NOW_FRACTION) / SECONDS;
     const pxPerSemitone = height / SPAN;
     const yOf = (midi: number): number => height / 2 - (midi - this.centre) * pxPerSemitone;
     const scrollNow = state.reducedMotion ? Math.floor(state.now) : state.now;
@@ -117,9 +133,9 @@ export class TraceRenderer {
     const first = Math.floor(this.centre - SPAN / 2) - 1;
     const last = Math.ceil(this.centre + SPAN / 2) + 1;
 
-    // In-tune band on the note being sung.
-    if (!Number.isNaN(state.heldNote)) {
-      const half = (state.tolerance / 100) * pxPerSemitone;
+    // In-tune band on the note being sung (an exercise draws its own corridors instead).
+    const half = (state.tolerance / 100) * pxPerSemitone;
+    if (!Number.isNaN(state.heldNote) && !state.targets) {
       c.fillStyle = palette.band;
       c.fillRect(plotX, yOf(state.heldNote) - half, plotWidth, half * 2);
     }
@@ -162,7 +178,48 @@ export class TraceRenderer {
     c.stroke();
     c.setLineDash([]);
 
+    if (state.targets) this.drawTargets(state, xOf, yOf, plotX, half);
     this.drawVoice(xOf, yOf, plotX, nowX);
+  }
+
+  /** The exercise's target line: one corridor per segment, as tall as the in-tune band is wide. */
+  private drawTargets(state: TraceFrameState, xOf: (t: number) => number, yOf: (m: number) => number, plotX: number, half: number): void {
+    const c = this.context;
+    const { width, palette } = this;
+    c.lineJoin = 'round';
+    for (const target of state.targets!) {
+      const rawStart = xOf(target.start);
+      const rawEnd = xOf(target.end);
+      if (rawEnd < plotX || rawStart > width) continue;
+      const x0 = Math.max(plotX, rawStart);
+      const x1 = Math.min(width, rawEnd);
+      const span = rawEnd - rawStart;
+      const m0 = target.fromMidi + ((target.toMidi - target.fromMidi) * (x0 - rawStart)) / span;
+      const m1 = target.fromMidi + ((target.toMidi - target.fromMidi) * (x1 - rawStart)) / span;
+      const y0 = yOf(m0);
+      const y1 = yOf(m1);
+      const current = state.now >= target.start && state.now <= target.end;
+      c.beginPath();
+      c.moveTo(x0, y0 - half);
+      c.lineTo(x1, y1 - half);
+      c.lineTo(x1, y1 + half);
+      c.lineTo(x0, y0 + half);
+      c.closePath();
+      c.fillStyle = palette.band;
+      c.fill();
+      c.strokeStyle = current ? palette.ink : palette.ink2;
+      c.lineWidth = current ? 2 : 1;
+      c.stroke();
+      // The exact target, down the middle of its corridor.
+      c.setLineDash([4, 4]);
+      c.lineWidth = 1;
+      c.strokeStyle = palette.ink2;
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+      c.stroke();
+      c.setLineDash([]);
+    }
   }
 
   private drawVoice(xOf: (t: number) => number, yOf: (m: number) => number, plotX: number, nowX: number): void {
