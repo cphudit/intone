@@ -11,7 +11,7 @@ import svelteConfig from './app/svelte.config.js';
 const NO_MARKUP_SINKS = 'Render text with textContent or Svelte markup; HTML sinks are banned (docs/ARCHITECTURE.md#security).';
 
 export default defineConfig(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'test-audio/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'test-audio/**', 'bench/.venv/**'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   svelte.configs.recommended,
