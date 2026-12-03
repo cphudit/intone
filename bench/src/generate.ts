@@ -6,7 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SAMPLE_RATE, allFixtures, renderFixture } from './fixtures.ts';
+import { SAMPLE_RATE, allFixtures, e2eTriadFixture, renderFixture } from './fixtures.ts';
 import { writeWav } from './wav.ts';
 
 const outDir = fileURLToPath(new URL('../../test-audio/generated/', import.meta.url));
@@ -16,13 +16,14 @@ const filter = process.argv[2];
 const manifest: { name: string; family: string; variant: string }[] = [];
 const started = Date.now();
 
-for (const spec of allFixtures()) {
+// The browser test's fixture is written like the rest but kept out of the manifest, so the benchmark never scores it.
+for (const spec of [...allFixtures(), e2eTriadFixture()]) {
   if (filter && !spec.name.includes(filter)) continue;
   const { samples, truth } = renderFixture(spec);
   writeWav(`${outDir}${spec.name}.wav`, samples, SAMPLE_RATE);
   const csv = ['time_s,hz', ...truth.map((row) => `${row.time.toFixed(2)},${row.hz.toFixed(4)}`)].join('\n');
   writeFileSync(`${outDir}${spec.name}.csv`, `${csv}\n`);
-  manifest.push({ name: spec.name, family: spec.family, variant: spec.variant });
+  if (spec.name !== 'e2e-triad') manifest.push({ name: spec.name, family: spec.family, variant: spec.variant });
   console.log(`wrote ${spec.name} (${(samples.length / SAMPLE_RATE).toFixed(1)} s)`);
 }
 

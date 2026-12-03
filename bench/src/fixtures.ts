@@ -124,6 +124,20 @@ function staccatoBase(): Base {
   return { id: 'staccato', family: 'staccato', timbre: 'a', notes: sequence(items, 0.11), driftCents: 2, seed: 6000 };
 }
 
+/**
+ * The fixture for the fake-microphone browser test (app/e2e). Not part of the
+ * benchmark. It opens with 3 s of room tone, so the tracker's 1 s noise
+ * calibration cannot land on a note, then holds C4, E4 and G4 for 1.4 s each.
+ */
+export function e2eTriadFixture(): FixtureSpec {
+  const notes: NoteSpec[] = [60, 64, 67].map((midi, i) => ({
+    start: 3 + i * 1.6,
+    duration: 1.4,
+    midiAt: constant(midi),
+  }));
+  return { id: 'e2e-triad', family: 'voice', timbre: 'a', notes, driftCents: 0, seed: 7000, variant: 'clean', name: 'e2e-triad' };
+}
+
 /** Every fixture of the benchmark. */
 export function allFixtures(): FixtureSpec[] {
   const specs: FixtureSpec[] = [];
