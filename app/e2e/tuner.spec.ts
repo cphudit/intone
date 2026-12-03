@@ -38,6 +38,34 @@ async function trackMicrophone(page: Page): Promise<void> {
   });
 }
 
+/** The Start / Pause button in the bottom bar (the first-run screen has a Start button too). */
+const micButton = (page: Page) => page.locator('footer .btn-primary');
+
+/** Open the settings panel, which holds the audio details the tests read. */
+async function openSettings(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByTestId('sample-rate')).toBeAttached();
+}
+
+/**
+ * Cents the readout showed for `note`, one value per 50 ms of the time it was live.
+ * The readout only changes when its value does, so changes alone would over-weight transients.
+ */
+function liveCents(samples: Sample[], note: string): { cents: number[]; heldMs: number } {
+  const live = samples.filter((s) => s.note === note && s.cents !== '—');
+  if (live.length === 0) return { cents: [], heldMs: 0 };
+  const from = live[0]!.t;
+  const lastLive = samples.indexOf(live[live.length - 1]!);
+  const until = (samples[lastLive + 1] ?? samples[lastLive]!).t;
+  const cents: number[] = [];
+  for (let t = from; t < until; t += 50) {
+    const shown = [...samples].reverse().find((s) => s.t <= t)!;
+    const value = Number.parseInt(shown.cents.replace('−', '-'), 10);
+    if (!Number.isNaN(value)) cents.push(value);
+  }
+  return { cents, heldMs: until - from };
+}
+
 const median = (values: number[]): number => [...values].sort((a, b) => a - b)[values.length >> 1]!;
 
 /** Ask for a sample rate, as a browser on another device might report one. Test-only. */
@@ -69,8 +97,9 @@ for (const rate of RATES) {
   await page.goto('/');
   await recordReadout(page);
   // A real click: the AudioContext has to be created inside a user gesture.
-  await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByTestId('status')).toHaveText('running');
+  await micButton(page).click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+  await openSettings(page);
   await expect(page.getByTestId('transport')).toHaveText(testInfo.project.metadata['transport'] as string);
   if (rate !== null) await expect(page.getByTestId('sample-rate')).toHaveText(`${rate} Hz`);
   const warning = page.getByText('Use wired headphones or the built-in mic');
@@ -90,16 +119,8 @@ for (const rate of RATES) {
   // The readout only changes when the value does, so look at how long each note
   // stayed up and take the cents it showed, sampled every 50 ms, over that span.
   for (const note of ['C4', 'E4', 'G4']) {
-    const first = samples.findIndex((s) => s.note === note);
-    const next = samples.findIndex((s, i) => i > first && s.note !== note);
-    const from = samples[first]!.t;
-    const until = (next === -1 ? samples[samples.length - 1]! : samples[next]!).t;
-    expect(until - from, `${note} held for`).toBeGreaterThan(1000);
-    const cents: number[] = [];
-    for (let t = from; t < until; t += 50) {
-      const shown = [...samples].reverse().find((s) => s.t <= t)!;
-      cents.push(Number.parseInt(shown.cents, 10));
-    }
+    const { cents, heldMs } = liveCents(samples, note);
+    expect(heldMs, `${note} held for`).toBeGreaterThan(1000);
     expect(Math.abs(median(cents)), `${note} median cents`).toBeLessThanOrEqual(5);
   }
 
@@ -113,12 +134,12 @@ for (const rate of RATES) {
   await expect(page.getByTestId('overruns')).toHaveText('0');
 
   // The detector's cost per hop is part of the Phase 2 report.
-  const cost = await page.getByTestId('detector-cost').innerText();
+  const cost = (await page.getByTestId('detector-cost').textContent())?.trim() ?? '';
   testInfo.annotations.push({ type: 'detector cost', description: cost });
-  console.log(`[${testInfo.project.name}, ${rate ?? 'default'} Hz] detector cost: ${cost}; sample rate ${await page.getByTestId('sample-rate').innerText()}`);
+  console.log(`[${testInfo.project.name}, ${rate ?? 'default'} Hz] detector cost: ${cost}; sample rate ${(await page.getByTestId('sample-rate').textContent())?.trim()}`);
 
-  await page.getByRole('button', { name: 'Pause' }).click();
-  await expect(page.getByTestId('status')).toContainText('Paused');
+  await micButton(page).click();
+  await expect(page.getByTestId('stop-message')).toContainText('Paused');
   const states = await page.evaluate(() => (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks.map((t) => t.readyState));
   expect(states.length).toBeGreaterThan(0);
   expect(states.every((state) => state === 'ended')).toBe(true);
@@ -137,7 +158,7 @@ for (const rejection of REJECTIONS) {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException(r.message, r.name));
     }, rejection);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Start' }).click();
+    await micButton(page).click();
     await expect(page.getByRole('alert')).toHaveText(rejection.shows);
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
@@ -158,7 +179,8 @@ test('rebuilds the detector when the context reports a new sample rate, and keep
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start' }).click();
+  await micButton(page).click();
+  await openSettings(page);
   await expect(page.getByTestId('sample-rate')).toHaveText('48000 Hz');
 
   // iOS can change the rate after headphones connect. Report 44.1 kHz and fire the event it would.
@@ -168,7 +190,7 @@ test('rebuilds the detector when the context reports a new sample rate, and keep
     context.dispatchEvent(new Event('statechange'));
   });
   await expect(page.getByTestId('sample-rate')).toHaveText('44100 Hz');
-  await expect(page.getByTestId('status')).toHaveText('running');
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
   await expect(page.getByTestId('detector-cost')).toContainText('ms mean');
   expect(problems).toEqual([]);
 });
@@ -198,8 +220,8 @@ const setHidden = (page: Page, hidden: boolean) =>
 test('stops the audio thread while the tab is hidden and restarts it on return', async ({ page }) => {
   await captureContext(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByTestId('status')).toHaveText('running');
+  await micButton(page).click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
   await expect.poll(() => contextState(page)).toBe('running');
 
   await setHidden(page, true);
@@ -210,24 +232,105 @@ test('stops the audio thread while the tab is hidden and restarts it on return',
 
   await setHidden(page, false);
   await expect.poll(() => contextState(page)).toBe('running');
-  await expect(page.getByTestId('status')).toHaveText('running');
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
 });
 
 test('releases the microphone after 30 seconds in a hidden tab', async ({ page }) => {
   await trackMicrophone(page);
   await page.clock.install();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByTestId('status')).toHaveText('running');
+  await micButton(page).click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
 
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await page.clock.fastForward(29_000);
-  await expect(page.getByTestId('status')).toHaveText('running');
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
   await page.clock.fastForward(3_000);
-  await expect(page.getByTestId('status')).toContainText('background');
+  await expect(page.getByTestId('stop-message')).toContainText('background');
   const states = await page.evaluate(() => (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks.map((t) => t.readyState));
   expect(states.every((state) => state === 'ended')).toBe(true);
+});
+
+test('finds the lowest and highest held notes in the range test and keeps them', async ({ page }) => {
+  await page.goto('/');
+  await micButton(page).click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+  await page.getByRole('button', { name: 'Range' }).click();
+  await page.getByRole('button', { name: 'Start test' }).click();
+
+  await expect.poll(async () => page.getByTestId('range-highest').textContent(), { timeout: 20_000 }).toBe('G4');
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByTestId('range-lowest')).toHaveText('C4');
+  await expect(page.getByTestId('range-highest')).toHaveText('G4');
+
+  await page.getByRole('button', { name: 'Save range' }).click();
+  await expect(page.getByTestId('range-saved')).toContainText('C4–G4');
+  await expect(page.getByTestId('range-saved')).toContainText('7 semitones');
+
+  // The range is kept on this device across a reload.
+  await page.reload();
+  await page.getByRole('button', { name: 'Range' }).click();
+  await expect(page.getByTestId('range-saved')).toContainText('C4–G4');
+});
+
+test('follows the settings: solfège names and an A4 of 432 Hz', async ({ page }) => {
+  await page.goto('/');
+  await recordReadout(page);
+  await micButton(page).click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Note names').selectOption('solfege');
+  await page.getByLabel('A4 reference pitch (Hz)').fill('432');
+  await page.getByLabel('A4 reference pitch (Hz)').press('Tab');
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+
+  // The fixture is tuned to A4 = 440, so against 432 its C4 is about 32 cents sharp.
+  await expect.poll(async () => (await readout(page)).filter((s) => s.note === 'Do4' && s.cents !== '—').length, { timeout: 20_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(800);
+  const { cents } = liveCents(await readout(page), 'Do4');
+  expect(median(cents)).toBeGreaterThan(26);
+  expect(median(cents)).toBeLessThan(38);
+});
+
+test('asks for headphones before the reference tone, and pauses listening while it plays', async ({ page }) => {
+  await page.goto('/');
+  await micButton(page).click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+
+  await page.getByRole('button', { name: 'Drone' }).click();
+  const reminder = page.getByRole('alertdialog');
+  await expect(reminder).toContainText('Put on headphones');
+  await reminder.getByRole('button', { name: 'Play tone' }).click();
+  await expect(page.getByText('A tone is playing, so listening is paused')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Drone' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Drone' }).click();
+  await expect(page.getByText('A tone is playing')).toHaveCount(0);
+});
+
+test('makes no network request while the microphone is running, and none to another origin ever', async ({ page }, testInfo) => {
+  const origin = new URL(testInfo.project.use.baseURL as string).origin;
+  const foreign: string[] = [];
+  const whileRunning: string[] = [];
+  let watching = false;
+  page.on('request', (request) => {
+    if (new URL(request.url()).origin !== origin) foreign.push(request.url());
+    else if (watching) whileRunning.push(request.url());
+  });
+
+  await page.goto('/');
+  await micButton(page).click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+  // The worklet and worker are fetched when Start is pressed; after that nothing may be.
+  await page.waitForTimeout(1500);
+  watching = true;
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Range' }).click();
+  await page.waitForTimeout(4000);
+
+  expect(foreign).toEqual([]);
+  expect(whileRunning).toEqual([]);
 });

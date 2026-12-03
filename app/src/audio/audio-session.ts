@@ -21,6 +21,8 @@ import type { FromWorker, ToWorker, ToWorklet } from './protocol.ts';
 import { SampleRing } from './sample-ring.ts';
 import { StopPolicy } from './stop-policy.ts';
 import { trustedScriptUrl } from './trusted-url.ts';
+import { t } from '../i18n/index.ts';
+import type { MessageKey } from '../i18n/index.ts';
 
 export type SessionStatus = 'idle' | 'starting' | 'running' | 'stopped' | 'error';
 /** Why the session stopped. 'user' is the Pause button; the rest are the session's own doing. */
@@ -64,13 +66,13 @@ const INITIAL: SessionState = {
   detector: null,
 };
 
-const STOP_MESSAGES: Record<StopCause, string> = {
-  user: 'Paused. The microphone is released.',
-  idle: 'The microphone was released after 5 minutes without singing. Tap Start to continue.',
-  hidden: 'The microphone was released because the tab was in the background for over 30 seconds. Tap Start to continue.',
-  'device-lost': 'The microphone was disconnected. Tap Start to use it again.',
+const STOP_MESSAGES: Record<StopCause, MessageKey> = {
+  user: 'stop.user',
+  idle: 'stop.idle',
+  hidden: 'stop.hidden',
+  'device-lost': 'stop.deviceLost',
 };
-export const stopMessage = (cause: StopCause): string => STOP_MESSAGES[cause];
+export const stopMessage = (cause: StopCause): string => t(STOP_MESSAGES[cause]);
 
 /** The parts that depend on the sample rate; rebuilt when the rate changes. */
 interface Pipeline {
@@ -104,7 +106,7 @@ export class AudioSession {
   /** Bumped by every start and stop, so a start that was overtaken can tell. */
   private generation = 0;
 
-  constructor(private readonly options: SessionOptions = {}) {}
+  constructor(private options: SessionOptions = {}) {}
 
   getState(): SessionState {
     return this.state;
@@ -162,7 +164,7 @@ export class AudioSession {
       this.pipeline = this.buildPipeline(ctx, stream);
     } catch (error) {
       console.error(error);
-      this.fail(generation, { problem: 'engine', message: 'The audio engine could not start. Reload the page and try again.' });
+      this.fail(generation, { problem: 'engine', message: t('mic.error.engine') });
       return;
     }
 
@@ -173,7 +175,7 @@ export class AudioSession {
     if (ignored.length > 0) {
       warnings.push({
         code: 'processing-ignored',
-        message: `Your browser kept ${ignored.join(', ')} switched on. Pitch readings may be less steady.`,
+        message: t('warning.processing', { stages: ignored.join(', ') }),
       });
     }
     rememberDeviceId(settings.deviceId ?? null);
@@ -189,6 +191,19 @@ export class AudioSession {
     this.generation++;
     this.teardown();
     this.update({ ...INITIAL, status: 'stopped', stopCause: cause });
+  }
+
+  /**
+   * Change detector settings (for example A4). A running pipeline is rebuilt so
+   * the new value takes effect at once; the microphone stays open.
+   */
+  updateOptions(options: SessionOptions): void {
+    this.options = { ...this.options, ...options };
+    const { ctx, stream } = this;
+    if (ctx && stream && this.pipeline) {
+      this.teardownPipeline();
+      this.pipeline = this.buildPipeline(ctx, stream);
+    }
   }
 
   /**
@@ -368,7 +383,7 @@ export class AudioSession {
       ...this.state.warnings.filter((w) => w.code !== 'low-sample-rate'),
       {
         code: 'low-sample-rate',
-        message: 'Use wired headphones or the built-in mic for best accuracy. The input is running at a low sample rate.',
+        message: t('warning.lowRate'),
       },
     ];
   }

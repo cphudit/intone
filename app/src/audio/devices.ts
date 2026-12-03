@@ -1,3 +1,6 @@
+import { t } from '../i18n/index.ts';
+import type { MessageKey } from '../i18n/index.ts';
+
 /**
  * Microphone access: the constraints, what went wrong in plain words, and the
  * remembered input device. The browser calls themselves are in
@@ -20,17 +23,15 @@ export interface MicError {
   message: string;
 }
 
-const MESSAGES: Record<MicProblem, string> = {
-  denied:
-    'Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.',
-  dismissed: 'The microphone prompt was closed without an answer. Try again and choose Allow.',
-  'no-device': 'No microphone was found. Plug one in or check that it is enabled, then try again.',
-  'in-use':
-    'The microphone is in use by another app, or could not be started. Close other apps that use it, then try again.',
-  'saved-device-missing': 'The microphone you used last time is not available. Try again to use the default one.',
-  insecure: 'The microphone only works on a secure (https) page.',
-  unsupported: 'This browser cannot open the microphone.',
-  unknown: 'Something went wrong while opening the microphone. Try again.',
+const MESSAGES: Record<MicProblem, MessageKey> = {
+  denied: 'mic.error.denied',
+  dismissed: 'mic.error.dismissed',
+  'no-device': 'mic.error.noDevice',
+  'in-use': 'mic.error.inUse',
+  'saved-device-missing': 'mic.error.savedMissing',
+  insecure: 'mic.error.insecure',
+  unsupported: 'mic.error.unsupported',
+  unknown: 'mic.error.unknown',
 };
 
 /** Classify a getUserMedia rejection. */
@@ -64,7 +65,7 @@ export function describeMicError(error: unknown): MicError {
     default:
       problem = 'unknown';
   }
-  return { problem, message: MESSAGES[problem] };
+  return { problem, message: t(MESSAGES[problem]) };
 }
 
 /**

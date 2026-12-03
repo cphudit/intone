@@ -1,6 +1,6 @@
 # Design brief
 
-**Status: awaiting approval.** No tuner UI is written until this is signed off.
+**Status: approved 2026-12-03** ("Approve, start Phase 1"). The tuner UI follows this brief; deviations are listed in docs/HANDOFF.md.
 
 ## Idea
 

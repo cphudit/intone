@@ -1,6 +1,6 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-03 (Phase 2 close). This records what was discussed and decided in the
+Last updated 2026-12-03 (Phase 3 close). This records what was discussed and decided in the
 build chat so far, so work can resume in any session.
 
 > [!CAUTION]
@@ -226,6 +226,74 @@ thread suspending while the tab is hidden, and the microphone released after
   new rate on a running context, not by a real device switch.
 - Feedback-loop hold: `holdDetection()` is tested at the detector level; no
   reference tone exists until Phase 3.
+
+## Phase 3 close: the MVP tuner
+
+Built, following [design-brief.md](design-brief.md):
+
+- **Tuner:** big note name and octave (Fraunces-style display face), Hz, clarity
+  meter (five segments, third = the 0.80 display gate), cents ruler with a
+  critically damped needle, a signed readout and a one-sentence advice line with
+  a pointing triangle (direction is never colour alone). The note fades to 30 %
+  and clears after 1.5 s of silence; it never shows a guess.
+- **Pitch trace:** 12 s piano roll on one canvas: key rail, lanes (C heavier,
+  black keys dashed), the in-tune band on the note being sung, the voice line
+  with the first 80 ms of each onset dotted, the "now" dot. Reduced motion scrolls
+  in whole seconds and snaps the needle.
+- **Reference tone** (Drone button, D key): sine plus soft harmonics, with a
+  headphone reminder the first time and detection held while it plays unless
+  "I'm wearing headphones" is on.
+- **Settings:** A4 415 to 466, note names (C D E / Do Re Mi / German), sharps or
+  flats, in-tune band (10, 15, 25 cents), theme, input device picker, audio
+  details (sample rate, window, latency, transport, detector cost, overruns).
+- **Range test:** `RangeFinder` in `pitch-core` (a note counts once the tracker
+  has held its label, clear and past the attack, for 0.5 s); the result can be
+  saved on the device.
+- **Also:** first-run screen with the brief's copy, mic-on chip, an
+  `aria-live` announcement of note and direction at most every 1.5 s, Space
+  to start or pause, i18n structure with English strings.
+
+Tests: 89 in `pitch-core` (7 new for the range finder), 73 in the app, and 28
+Chromium browser tests (14 per transport). New browser tests: the range test
+finds C4 and G4, keeps them across a reload; solfège names and A4 = 432 Hz move
+the readout by the expected 32 cents; the headphone reminder and the tone
+holding detection; **no request of any kind while the microphone runs and none
+to another origin ever**.
+
+The browser tests found a real bug before this was finished: a paint with no
+new frame was treated as "voice stopped", so the readout and needle flickered
+between the note and nothing. The controller now tracks whether the newest
+frame was voiced.
+
+### Decisions and deviations in Phase 3 to review
+
+1. **Fonts are not self-hosted yet.** The tokens name Fraunces, IBM Plex Mono
+   and IBM Plex Sans, but the files are not in the repo, so the screens fall
+   back to Iowan Old Style / Georgia, Cascadia Mono / Consolas and Segoe UI.
+   Self-hosting means downloading the OFL font files (about 100 to 200 KB as
+   subsetted WOFF2), which needs your approval.
+2. **Lighthouse has not been run.** The Phase 3 target is 95 or more on
+   Performance, Accessibility and Best Practices. Running it needs the
+   `lighthouse` npm package (a dev dependency) or a Chrome DevTools run.
+3. **Settings are validated by hand** (a size cap, per-field checks, defaults),
+   not with Valibot or Zod, to avoid a runtime dependency. The spec asks for a
+   schema library for imports; those arrive in Phase 4 and will need one.
+4. **Navigation is two tabs (Tuner, Range)**, not four: Exercises and History do
+   not exist yet, and a dead tab would be worse than none.
+5. **Not built:** the staff-view toggle and the optional audio cue for
+   low-vision users (both in the spec as options); a landscape-specific layout
+   (landscape uses the wide layout from 900 px).
+6. **The drone is one sustained tone** of the chosen note; there is no separate
+   one-shot target note.
+
+### Not verified in Phase 3
+
+- Real devices (the device checklist), Firefox and Safari, screen-reader
+  behaviour (the live region is tested for existing, not for what VoiceOver or
+  NVDA actually say), and a deuteranopia simulation.
+- Contrast was set from the tokens in the brief; it was not re-measured on the
+  rendered pages.
+- Fonts and Lighthouse, as above.
 
 ### Original plan for Phase 1 (done)
 

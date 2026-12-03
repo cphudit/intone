@@ -3,9 +3,10 @@
 A private, in-browser pitch trainer for singers. No install, no account, your
 voice never leaves your device.
 
-> **Status: Phase 2 built, awaiting review.** The pitch engine, its accuracy
-> benchmark and the audio pipeline (microphone, worklet, worker) are built and
-> tested in a browser with a fake microphone; the tuner UI arrives in Phase 3.
+> **Status: Phase 3 built, awaiting review.** The pitch engine, its accuracy
+> benchmark, the audio pipeline and the MVP tuner (live note and needle, pitch
+> trace, reference tone, settings, range test) are built and tested in a browser
+> with a fake microphone. Not yet checked on real devices or with Lighthouse.
 > The design brief is in [docs/design-brief.md](docs/design-brief.md) and the
 > full specification in [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md).
 

@@ -1,0 +1,82 @@
+/* Shared control styles. Buttons are ink on paper; the primary action is filled. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px; /* touch target */
+  padding: 0 var(--space-4);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--rail);
+}
+
+.btn[aria-pressed='true'] {
+  background: var(--band);
+}
+
+.btn-primary {
+  min-width: 8rem;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--text-md);
+}
+
+.btn-primary:hover {
+  background: var(--ink);
+  opacity: 0.88;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.field > span,
+.field > legend {
+  color: var(--ink-2);
+}
+
+.field select,
+.field input[type='number'] {
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--staff);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--font-mono);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
