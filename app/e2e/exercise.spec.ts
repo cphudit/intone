@@ -89,3 +89,37 @@ test('exports and imports the history, refuses a bad file, and deletes all data'
   await page.getByRole('button', { name: 'History' }).click();
   await expect(page.getByTestId('history-empty')).toBeVisible();
 });
+
+test('records a take, keeps it with its pitch line, and plays it back with a working scrubber', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('record')).toBeDisabled();
+  await page.locator('footer .btn-primary').click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+  await expect(page.getByTestId('note')).toContainText('C4', { timeout: 15_000 });
+
+  await page.getByTestId('record').click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('recording');
+  await page.waitForTimeout(3000);
+  await page.getByTestId('record').click();
+  await expect(page.getByTestId('take-saved')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic on');
+
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByTestId('takes-list').getByRole('listitem')).toHaveCount(1);
+  // Reviewing stops the microphone: playback must not feed it.
+  await page.getByTestId('take-review').click();
+  await expect(page.getByTestId('mic-chip')).toHaveText('mic off');
+  await expect(page.getByTestId('take-play')).toBeEnabled({ timeout: 10_000 });
+
+  await page.getByTestId('take-play').click();
+  await expect(page.getByTestId('take-position')).not.toContainText('0:00 of', { timeout: 5000 });
+  await page.getByTestId('take-play').click();
+
+  const scrub = page.getByTestId('take-scrub');
+  await scrub.fill('1');
+  await expect(page.getByTestId('take-position')).toContainText('0:01 of');
+
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByRole('button', { name: 'Delete recording' }).click();
+  await expect(page.getByTestId('takes-empty')).toBeVisible();
+});

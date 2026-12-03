@@ -210,5 +210,25 @@
   "history.deleteAll": "Delete all my data",
   "history.deleteAll.confirm": "This removes your sessions, recordings and settings from this device. It cannot be undone.",
   "history.deleteAll.yes": "Delete everything",
-  "history.deleteAll.no": "Keep my data"
+  "history.deleteAll.no": "Keep my data",
+
+  "bar.record": "Record",
+  "bar.recording": "Stop {time}",
+  "mic.recording": "recording",
+  "takes.title": "Recordings",
+  "takes.intro": "Takes you recorded with the Record button. The audio and its pitch line stay on this device.",
+  "takes.unsupported": "This browser cannot record audio here.",
+  "takes.saved": "Take saved to Recordings (History tab).",
+  "takes.notSaved": "This browser would not keep the take.",
+  "takes.empty": "No recordings yet. Press Record while the microphone is on.",
+  "takes.row": "{date}, {length}",
+  "takes.review": "Review",
+  "takes.delete": "Delete recording",
+  "takes.close": "Back to the list",
+  "takes.play": "Play",
+  "takes.pause": "Pause",
+  "takes.scrub": "Position in the take",
+  "takes.position": "{now} of {total}",
+  "takes.loadError": "This recording could not be played.",
+  "takes.reviewing": "Reviewing a take"
 }

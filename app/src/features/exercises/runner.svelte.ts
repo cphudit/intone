@@ -45,6 +45,7 @@ export class ExerciseRunner {
   private readonly midis = new Float64Array(FRAME_CAPACITY);
   private readonly scorable = new Uint8Array(FRAME_CAPACITY);
   private targets: TraceTarget[] = [];
+  private unsubscribeStop: (() => void) | null = null;
   private listenFrame = 0;
   private listenStart = 0;
 
@@ -127,7 +128,7 @@ export class ExerciseRunner {
     this.saved = null;
     tuner.frameSink = this.take;
     tuner.paintSink = this.tick;
-    tuner.stoppedSink = this.micStopped;
+    this.unsubscribeStop = tuner.onStopped(this.micStopped);
     if (tuner.audio.status === 'running') this.phase = 'waiting';
     else {
       this.phase = 'waiting';
@@ -226,7 +227,8 @@ export class ExerciseRunner {
   private detach(): void {
     tuner.frameSink = null;
     tuner.paintSink = null;
-    tuner.stoppedSink = null;
+    this.unsubscribeStop?.();
+    this.unsubscribeStop = null;
     tuner.targets = null;
     tuner.focusMidi = NaN;
   }

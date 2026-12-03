@@ -4,6 +4,8 @@
   import ExercisesView from './features/exercises/ExercisesView.svelte';
   import { exercise } from './features/exercises/runner.svelte.ts';
   import HistoryView from './features/history/HistoryView.svelte';
+  import { clock } from './features/takes/format.ts';
+  import { recorder } from './features/takes/recorder.svelte.ts';
   import RangeView from './features/range/RangeView.svelte';
   import SettingsPanel from './features/settings/SettingsPanel.svelte';
   import { settings } from './features/settings/settings.svelte.ts';
@@ -91,7 +93,7 @@
       <button type="button" class="tab" aria-current={view === 'history' ? 'page' : undefined} onclick={() => (view = 'history')}>{t('nav.history')}</button>
     </nav>
     <p class="mic-chip" class:on={micOn} data-testid="mic-chip">
-      <span class="dot" aria-hidden="true"></span>{micOn ? t('mic.on') : t('mic.off')}
+      <span class="dot" aria-hidden="true"></span>{micOn ? (recorder.recording ? t('mic.recording') : t('mic.on')) : t('mic.off')}
     </p>
   </header>
 
@@ -117,6 +119,14 @@
     {#each audio.warnings as warning (warning.code)}
       <p role="status" class="info" data-testid="warning">{warning.message}</p>
     {/each}
+    {#if recorder.notice}
+      <p role="status" class="info" data-testid="take-notice">{t(recorder.notice)}</p>
+    {/if}
+    {#if recorder.lastSaved === true}
+      <p role="status" class="info" data-testid="take-saved">{t('takes.saved')}</p>
+    {:else if recorder.lastSaved === false}
+      <p role="status" class="info">{t('takes.notSaved')}</p>
+    {/if}
     {#if tuner.tonePlaying && !settings.value.headphones}
       <p role="status" class="info">{t('tuner.toneHolds')}</p>
     {/if}
@@ -136,6 +146,16 @@
     </button>
     <button type="button" class="btn" aria-pressed={tuner.tonePlaying} onclick={toggleDrone}>
       <Icon name="drone" />{t('bar.drone')}
+    </button>
+    <button
+      type="button"
+      class="btn"
+      aria-pressed={recorder.recording}
+      disabled={!micOn}
+      onclick={() => (recorder.recording ? recorder.stop() : recorder.start())}
+      data-testid="record"
+    >
+      <Icon name="record" />{recorder.recording ? t('bar.recording', { time: clock(recorder.seconds) }) : t('bar.record')}
     </button>
     <button
       type="button"

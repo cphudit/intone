@@ -71,8 +71,9 @@ export class TunerController {
   /** An exercise listens here: every frame, and the scroll clock once per paint. Plain fields, so no reactivity cost per frame. */
   frameSink: FrameSink | null = null;
   paintSink: ((now: number) => void) | null = null;
-  /** Called when the microphone stops, however it stops. */
-  stoppedSink: (() => void) | null = null;
+  /** A recording listens here: every frame's smoothed pitch (NaN when unvoiced). */
+  takeSink: ((time: number, displayMidi: number) => void) | null = null;
+  private stopListeners: (() => void)[] = [];
   /** An exercise's target line and where to keep the view, read by the renderer on every paint. */
   targets: readonly TraceTarget[] | null = null;
   focusMidi = NaN;
@@ -98,9 +99,22 @@ export class TunerController {
       else {
         this.endLoop();
         // 'starting' is the way in, not a stop.
-        if (this.audio.status !== 'starting') this.stoppedSink?.();
+        if (this.audio.status !== 'starting') for (const listener of [...this.stopListeners]) listener();
       }
     });
+  }
+
+  /** Be told when the microphone stops, however it stops. Returns the way to stop listening. */
+  onStopped(listener: () => void): () => void {
+    this.stopListeners.push(listener);
+    return () => {
+      this.stopListeners = this.stopListeners.filter((l) => l !== listener);
+    };
+  }
+
+  /** Sample-clock time of the newest frame, in seconds. */
+  get frameClock(): number {
+    return this.lastFrameTime;
   }
 
   attachRenderer(renderer: TraceRenderer | null): void {
@@ -221,6 +235,7 @@ export class TunerController {
       this.lastFramePerf = perf;
       this.lastFrameVoiced = voiced;
       this.frameSink?.(time, record[Field.Midi]!, scorable);
+      this.takeSink?.(time, voiced ? record[Field.DisplayMidi]! : NaN);
       if (voiced) {
         this.lastVoicedTime = time;
         this.heldNote = note;

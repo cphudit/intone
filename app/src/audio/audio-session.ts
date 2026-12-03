@@ -112,6 +112,11 @@ export class AudioSession {
     return this.state;
   }
 
+  /** The live microphone stream, for a recording. Null when the microphone is off. */
+  get mediaStream(): MediaStream | null {
+    return this.stream;
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

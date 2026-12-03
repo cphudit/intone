@@ -2,6 +2,11 @@
   import { onMount } from 'svelte';
   import { t } from '../../i18n/index.ts';
   import type { MessageKey } from '../../i18n/index.ts';
+  import { clock } from '../takes/format.ts';
+  import TakeReview from '../takes/TakeReview.svelte';
+  import { deleteTake, isTake, listTakes } from '../takes/takes-store.ts';
+  import type { StoredTake } from '../takes/takes-store.ts';
+  import { tuner } from '../tuner/controller.svelte.ts';
   import { addSessions, clearAllData, deleteSession, listSessions } from './history-store.ts';
   import { MAX_IMPORT_BYTES, parseHistory, serializeHistory } from './session-record.ts';
   import type { StoredSession } from './session-record.ts';
@@ -11,16 +16,31 @@
   let unavailable = $state(false);
   let message = $state<string | null>(null);
   let confirming = $state(false);
+  let takes = $state.raw<StoredTake[]>([]);
+  let reviewing = $state.raw<StoredTake | null>(null);
 
   async function refresh(): Promise<void> {
     try {
       sessions = await listSessions();
+      takes = (await listTakes()).filter(isTake);
       unavailable = false;
     } catch {
       sessions = [];
+      takes = [];
       unavailable = true;
     }
     loaded = true;
+  }
+
+  function review(take: StoredTake): void {
+    // Playback does not need the microphone, and the speakers must not feed it.
+    if (tuner.audio.status === 'running' || tuner.audio.status === 'starting') tuner.stop();
+    reviewing = take;
+  }
+
+  async function removeTake(id: number): Promise<void> {
+    await deleteTake(id);
+    await refresh();
   }
 
   onMount(() => void refresh());
@@ -116,6 +136,28 @@
     </ul>
   {/if}
 
+  <h2>{t('takes.title')}</h2>
+  <p class="intro">{t('takes.intro')}</p>
+  {#if reviewing}
+    {#key reviewing.id}
+      <TakeReview take={reviewing} onclose={() => (reviewing = null)} />
+    {/key}
+  {:else if loaded && takes.length === 0}
+    <p class="notice" data-testid="takes-empty">{t('takes.empty')}</p>
+  {:else}
+    <ul class="list" data-testid="takes-list">
+      {#each takes as take (take.id)}
+        <li>
+          <span>{t('takes.row', { date: new Date(take.savedAt).toLocaleString(), length: clock(take.durationMs / 1000) })}</span>
+          <span class="row-actions">
+            <button type="button" class="btn small" onclick={() => review(take)} data-testid="take-review">{t('takes.review')}</button>
+            <button type="button" class="btn small" onclick={() => removeTake(take.id)}>{t('takes.delete')}</button>
+          </span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
   <div class="actions">
     <button type="button" class="btn" disabled={sessions.length === 0} onclick={exportJson}>{t('history.export')}</button>
     <label class="btn file">
@@ -161,6 +203,21 @@
   .intro {
     margin: 0;
     color: var(--ink-2);
+  }
+
+  h2 {
+    margin: var(--space-4) 0 0;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
   .notice {
