@@ -186,6 +186,7 @@
 
   .top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-4);
     padding: var(--space-2) var(--space-4);
@@ -303,6 +304,38 @@
     inset: 0;
     z-index: 10;
     background: var(--paper);
+  }
+
+  /* Phones: the four tabs get a row of their own, and the bar drops its icons so four buttons fit. */
+  @media (max-width: 560px) {
+    .top {
+      justify-content: space-between;
+      row-gap: 0;
+    }
+
+    nav {
+      order: 3;
+      width: 100%;
+      margin-right: 0;
+      overflow-x: auto;
+    }
+
+    .bar {
+      gap: var(--space-1);
+    }
+
+    .bar .btn,
+    .bar .btn-primary {
+      min-width: 0;
+      padding: 0 var(--space-3);
+      font-size: var(--text-sm);
+    }
+  }
+
+  @media (max-width: 420px) {
+    .bar .btn :global(svg) {
+      display: none;
+    }
   }
 
   @media (min-width: 900px) {

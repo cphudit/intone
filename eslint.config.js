@@ -21,6 +21,11 @@ export default defineConfig(
     },
   },
   {
+    files: ['app/sw/**/*.js'],
+    // __PRECACHE__ is filled in by the build (vite.config.ts).
+    languageOptions: { globals: { ...globals.serviceworker, __PRECACHE__: 'readonly' } },
+  },
+  {
     files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: {
       parserOptions: {

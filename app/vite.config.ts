@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 
 /**
  * Reads the `/*` block of public/_headers (the file Cloudflare Pages and
@@ -43,8 +46,45 @@ function previewHeaders(): Record<string, string> {
   return headers;
 }
 
+/**
+ * Writes dist/sw.js from app/sw/sw.js: the list of every file the build
+ * produced (so the app can run offline) and a version that changes whenever
+ * any of them does. Source maps and the hosting files are left out.
+ */
+function serviceWorker(): Plugin {
+  let outDir = '';
+  return {
+    name: 'intone-service-worker',
+    apply: 'build',
+    configResolved(config) {
+      outDir = join(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const files: string[] = [];
+      const walk = (dir: string): void => {
+        for (const name of readdirSync(dir)) {
+          const path = join(dir, name);
+          if (statSync(path).isDirectory()) walk(path);
+          else files.push(path);
+        }
+      };
+      walk(outDir);
+      const urls = files
+        .map((path) => `/${relative(outDir, path).split(sep).join('/')}`)
+        .filter((url) => !url.endsWith('.map') && url !== '/sw.js' && url !== '/_headers')
+        .sort();
+      const hash = createHash('sha256');
+      for (const url of urls) hash.update(url).update(readFileSync(join(outDir, url)));
+      const source = readFileSync(new URL('./sw/sw.js', import.meta.url), 'utf8')
+        .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+        .replace('__PRECACHE__', JSON.stringify(['/', ...urls], null, 2));
+      writeFileSync(join(outDir, 'sw.js'), source);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), serviceWorker()],
   build: {
     target: 'es2022',
     // Every browser that has AudioWorklet supports modulepreload natively.

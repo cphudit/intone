@@ -29,13 +29,13 @@ export default defineConfig({
   use: { ...(channel ? { channel } : {}), launchOptions: { args: chromiumArgs(fixture) } },
   projects: [
     // The production headers: cross-origin isolated, audio moves through SharedArrayBuffer.
-    { name: 'isolated', testIgnore: /exercise\.spec/, use: { baseURL: 'http://localhost:4173' }, metadata: { transport: 'shared memory' } },
+    { name: 'isolated', testIgnore: /(exercise|pwa)\.spec/, use: { baseURL: 'http://localhost:4173' }, metadata: { transport: 'shared memory' } },
     // The same build served without COOP/COEP: the postMessage fallback.
-    { name: 'fallback', testIgnore: /exercise\.spec/, use: { baseURL: 'http://localhost:4174' }, metadata: { transport: 'messages' } },
-    // Exercises, report and history, with a long held note as the microphone.
+    { name: 'fallback', testIgnore: /(exercise|pwa)\.spec/, use: { baseURL: 'http://localhost:4174' }, metadata: { transport: 'messages' } },
+    // Exercises, history, recordings and offline use, with a long held note as the microphone.
     {
       name: 'exercise',
-      testMatch: /exercise\.spec/,
+      testMatch: /(exercise|pwa)\.spec/,
       use: { baseURL: 'http://localhost:4173', launchOptions: { args: chromiumArgs(holdFixture) }, acceptDownloads: true },
       metadata: { transport: 'shared memory' },
     },

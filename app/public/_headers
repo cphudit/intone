@@ -19,3 +19,11 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The service worker and the manifest are checked on every visit, so a new
+# version is noticed. Their files under /assets are hashed and cached for good.
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Cache-Control: no-cache
