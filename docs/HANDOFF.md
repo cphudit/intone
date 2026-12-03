@@ -103,7 +103,11 @@ open item):
    where the window holds under two periods. The tracker withholds them, so
    the shown pitch has none.
 
-### Open item: real-singing voicing false alarm is 7.9 % (target 5 %)
+### Accepted: real-singing voicing false alarm is 7.9 % (target 5 %)
+
+**Decision, 2026-12-03: option A.** The owner accepted 7.9 % and chose to move to
+Phase 2. The target stays stated as unmet in the README; options B to D remain
+open if it is revisited.
 
 Not met, and not closed by redefining the metric. Diagnosis on vocadito
 (MPM, 40 tracks, 47,344 annotated-unvoiced frames):
@@ -119,7 +123,7 @@ Not met, and not closed by redefining the metric. Diagnosis on vocadito
   is very permissive. The target is therefore strict relative to common
   practice.
 
-Options for you to choose between:
+Options that were on the table:
 
 - **A. Accept 7.9 % for now** and state the target honestly as unmet in the
   README (as it is). Real-singing shown accuracy is 89.5 %.
