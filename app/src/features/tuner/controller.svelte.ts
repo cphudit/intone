@@ -1,6 +1,6 @@
 import { RangeFinder, midiToHz, noteName, octaveOf } from '@intone/pitch-core';
 import { AudioSession } from '../../audio/audio-session.ts';
-import { Field, Flag } from '../../audio/frame-ring.ts';
+import { Field, FRAME_STRIDE, Flag } from '../../audio/frame-ring.ts';
 import { rememberDeviceId } from '../../audio/devices.ts';
 import { loadRange, saveRange } from '../range/range-store.ts';
 import type { SavedRange } from '../range/range-store.ts';
@@ -72,6 +72,8 @@ export class TunerController {
   private lastAnnounceTime = -Infinity;
   private lastAnnounced = '';
   private heldNote = NaN;
+  /** A copy of the newest voiced frame of a paint: drainFrames reuses its record, so a reference would be overwritten by the next frame. */
+  private readonly newestVoiced = new Float64Array(FRAME_STRIDE);
   private lastPerf = 0;
 
   constructor() {
@@ -186,7 +188,7 @@ export class TunerController {
     const dt = Math.min(0.1, (perf - this.lastPerf) / 1000);
     this.lastPerf = perf;
     const naming = { naming: settings.value.naming, accidental: settings.value.accidental };
-    let newest: Float64Array | null = null;
+    let haveVoiced = false;
 
     this.session.drainFrames((record) => {
       const voiced = (record[Field.Flags]! & Flag.Voiced) !== 0;
@@ -202,7 +204,8 @@ export class TunerController {
       if (voiced) {
         this.lastVoicedTime = time;
         this.heldNote = note;
-        newest = record;
+        this.newestVoiced.set(record);
+        haveVoiced = true;
       }
     });
 
@@ -213,8 +216,8 @@ export class TunerController {
     const lead = Math.min(MAX_LEAD_SECONDS, (perf - this.lastFramePerf) / 1000);
     const now = this.lastFrameTime + lead;
 
-    const record = newest as Float64Array | null;
-    if (record) {
+    if (haveVoiced) {
+      const record = this.newestVoiced;
       const midi = record[Field.Note]!;
       const cents = record[Field.Cents]!;
       this.reading = {
