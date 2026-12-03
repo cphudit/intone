@@ -17,10 +17,10 @@ framework-free package.
 
 | Stage | Module (Phase) | Notes |
 | --- | --- | --- |
-| Context and mic | `app/src/audio/` (2) | Created inside the tap handler (iOS). `echoCancellation`, `noiseSuppression`, `autoGainControl` off; `getSettings()` read back and a warning chip shown if ignored. |
-| Capture | AudioWorklet (2) | Loaded from a same-origin file, never `blob:`. Copies render quanta into a ring buffer. |
-| Transport | SharedArrayBuffer ring (2) | Needs cross-origin isolation (COOP + COEP). Falls back to transferable `postMessage` buffers. |
-| Detection | `packages/pitch-core` (1) | `estimate(frame, sampleRate) → { hz, clarity, rms, centreRms }`. Pure, allocation-free in the hot path, tested in Node. `centreRms` (level of the middle quarter of the window) extends the spec's interface; the tracker's level gate uses it so the gate does not open up to half a window early or late at note edges. |
+| Context and mic | `audio-session.ts`, `devices.ts` | The AudioContext is created inside the tap handler (iOS) before anything is awaited. `echoCancellation`, `noiseSuppression`, `autoGainControl` off; `getSettings()` read back and a warning shown if the browser kept any on. Plain-language errors for denied, dismissed, no device and device in use, with a retry; the chosen `deviceId` is remembered in `localStorage` only. |
+| Capture | `capture.worklet.ts` | Loaded from a same-origin file, never `blob:`. Copies each 128-sample render quantum into a ring and posts one tick (or one hop-sized chunk) per hop. Routed through a zero-gain node so engines that skip unconnected nodes still run it, without feeding the mic to the speakers. |
+| Transport | `sample-ring.ts`, `frame-ring.ts` | With cross-origin isolation (COOP + COEP) audio and results move through SharedArrayBuffer rings, so no message carries audio. Otherwise the worklet transfers hop-sized chunks (reused, so the steady state does not allocate) and the worker posts one result record per frame. Both paths are tested in a browser. |
+| Detection | `packages/pitch-core` (1), hosted by `detector.worker.ts` and `detector-loop.ts` (2) | `estimate(frame, sampleRate) → { hz, clarity, rms, centreRms }`. Pure, allocation-free in the hot path, tested in Node. `centreRms` (level of the middle quarter of the window) extends the spec's interface; the tracker's level gate uses it so the gate does not open up to half a window early or late at note edges. |
 | Post-processing | `packages/pitch-core` (1) | 5-frame median in cents, octave-jump guard, note hysteresis, attack tagging. Display smoothing (One-Euro) only for the screen; scoring uses unsmoothed values. |
 | Rendering | `app/src/ui/` (3) | requestAnimationFrame, one canvas, no per-frame DOM nodes or allocations. Stops fully when paused or hidden. |
 
@@ -45,6 +45,7 @@ a live microphone. The defences are layered so a reviewer can check
 | Header | Why |
 | --- | --- |
 | `script-src 'self'` | No inline or third-party script. `blob:` and `data:` are never added: CSP treats them like `unsafe-eval`/`unsafe-inline`. `'wasm-unsafe-eval'` is added only if a WASM/ONNX engine ships. |
+| `trusted-types intone-scripts` | Only our own policy may be created; see above. |
 | `connect-src 'self'` | The page cannot send anything to another server, even if script were injected. |
 | `require-trusted-types-for 'script'` | String-to-HTML sinks (`innerHTML` etc.) throw. Svelte is compiled with `fragments: 'tree'` so it never uses them (`app/svelte.config.js`). |
 | `Permissions-Policy: microphone=(self)` | Our own origin may use the mic; frames and everything else may not. `microphone=()` would block us too. |
@@ -53,6 +54,20 @@ a live microphone. The defences are layered so a reviewer can check
 
 GitHub Pages cannot set these headers, so the supported hosts are
 Cloudflare Pages and Netlify.
+
+**Loading the pipeline under Trusted Types.** `new Worker(url)` and
+`audioWorklet.addModule(url)` are script-URL sinks, so with
+`require-trusted-types-for 'script'` a plain string is refused (checked: the
+pipeline fails to start without the policy). `app/src/audio/trusted-url.ts`
+creates one policy, `intone-scripts`, that accepts only same-origin URLs, and
+the CSP adds `trusted-types intone-scripts` so injected script cannot create a
+more permissive policy of its own.
+
+**Microphone lifetime.** The microphone, the AudioContext and the worker are
+released when the user pauses, after 5 minutes without a voiced frame, and
+when the tab has been hidden for 30 seconds (`stop-policy.ts`; one 1 Hz timer
+that exists only while the microphone is open). A released microphone needs a
+tap to start again.
 
 **Code rules**, enforced by ESLint (`eslint.config.js`): no `innerHTML`,
 `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`

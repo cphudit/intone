@@ -33,6 +33,11 @@ noise gate can calibrate, as the app will. Every note has the same loudness
 Variants: `clean`, `snr30`, `snr20`, `snr10` (pink noise; SNR against the
 sounding samples) and `reverb` (a synthetic room, RT60 0.45 s).
 
+`e2e-triad.wav` is made by the same script but is not part of the benchmark: 3 s
+of room tone, then C4, E4 and G4 held 1.4 s each, 1.6 s apart. The
+fake-microphone browser test (`pnpm e2e`) plays it once; the long lead-in
+keeps the tracker's 1 s noise calibration off the first note.
+
 ## Third-party data
 
 **vocadito** (real solo singing with f0 annotations), fetched by

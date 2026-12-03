@@ -1,6 +1,6 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-03 (Phase 1 close). This records what was discussed and decided in the
+Last updated 2026-12-03 (Phase 2 close). This records what was discussed and decided in the
 build chat so far, so work can resume in any session.
 
 > [!CAUTION]
@@ -156,6 +156,66 @@ YIN 95.8 %, pYIN 98.0 % raw pitch accuracy.
   because vocadito is the only real-singing set and tuning on it would
   overfit. Suggested next step if you want it: sweep k and the YIN threshold on
   vocadito tracks 1 to 20 and report on 21 to 40.
+
+## Phase 2 close: the audio pipeline
+
+Built (all in `app/src/audio/`, one module per stage):
+
+- `audio-session.ts`: the AudioContext (created in the tap handler),
+  `getUserMedia` with speech processing off, the worklet node, the worker and
+  the teardown. Pause, idle (5 min without a voiced frame) and hidden (30 s)
+  all release the microphone. Detector rebuilt if `ctx.sampleRate` changes.
+- `capture.worklet.ts`, `sample-ring.ts`, `frame-ring.ts`: the SharedArrayBuffer
+  transport, with a transferable-chunk fallback for pages that are not
+  cross-origin isolated.
+- `detector.worker.ts`, `detector-loop.ts`: `PitchTracker` plus MPM or YIN in a
+  worker. Frames are stamped from the sample count, not the wall clock.
+- `devices.ts`, `stop-policy.ts`, `analysis-config.ts`, `trusted-url.ts`: plain
+  error messages and settings read-back, the stop rules, the sample-rate rules
+  (window of about 40 ms at any rate, so 2048/512 at 44.1 and 48 kHz) and the
+  Trusted Types policy.
+- A temporary readout (`features/audio-check`) so the pipeline can be seen
+  working. The tuner UI of Phase 3 replaces it.
+
+Tests: 39 unit tests in `app/src/audio` (rings, detector loop, stop policy,
+errors, config) and a Playwright suite (`pnpm e2e`, 18 tests, Chromium only)
+that runs the production build under the production headers with a fake
+microphone playing `e2e-triad.wav`. It checks the notes read C4, E4 and G4, in
+that order, with a median error under 5 cents, nothing shown before the first
+note, no console error (so no CSP or Trusted Types violation), and that every
+track has ended after Pause. It runs at the device rate, 48, 44.1 and 16 kHz,
+over both transports, plus the error messages, a sample-rate change and 30 s in
+a hidden tab.
+
+### Decisions in Phase 2 that you may want to review
+
+1. **New CSP directive `trusted-types intone-scripts`** and a one-policy
+   helper. Needed because Trusted Types refuses a plain URL for a Worker or
+   worklet (verified by removing the policy: the pipeline failed to start).
+2. **`@playwright/test`** added as a dev dependency (it is in the spec stack).
+   No runtime dependency and no network call were added.
+3. **Locally the e2e suite runs in the installed Edge** (`PW_CHANNEL=msedge`),
+   to avoid downloading a browser. CI installs Chromium.
+4. **A preview-only environment switch** (`INTONE_PREVIEW_ISOLATION=off` in
+   `app/vite.config.ts`) serves the same build without COOP/COEP, so the
+   fallback transport can be tested. It does not affect the production build.
+5. **High sample rates.** The context follows the device, as the spec says. On
+   the development machine Edge reports 384 kHz, which makes the window 16384
+   samples and the detector cost 1.8 ms per hop (about 0.2 ms at 44.1 and
+   48 kHz). It works, but if you would rather cap the cost, the option is to
+   request a 48 kHz context and re-read the rate it really gets.
+
+### Not verified
+
+- Firefox and Safari (including iOS): no fake-microphone feed exists there, so
+  the suite is Chromium-only. The worklet gets its port to the worker by
+  transferring a `MessagePort`; that is the first thing to check on Safari.
+- A real phone. The 1 ms detector budget is for a mid-range 2022 Android; the
+  numbers here are from a desktop.
+- A real Bluetooth route change. The rate-change path is tested by reporting a
+  new rate on a running context, not by a real device switch.
+- Feedback-loop hold: `holdDetection()` is tested at the detector level; no
+  reference tone exists until Phase 3.
 
 ### Original plan for Phase 1 (done)
 

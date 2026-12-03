@@ -3,8 +3,9 @@
 A private, in-browser pitch trainer for singers. No install, no account, your
 voice never leaves your device.
 
-> **Status: Phase 1 complete except one open item (see below).** The pitch
-> engine and its accuracy benchmark are built; the tuner UI arrives in Phase 3.
+> **Status: Phase 2 built, awaiting review.** The pitch engine, its accuracy
+> benchmark and the audio pipeline (microphone, worklet, worker) are built and
+> tested in a browser with a fake microphone; the tuner UI arrives in Phase 3.
 > The design brief is in [docs/design-brief.md](docs/design-brief.md) and the
 > full specification in [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md).
 
@@ -30,7 +31,7 @@ Two things to know about the real-singing numbers:
 - The false-alarm target is **not met** (7.9 %). Most of the excess is within a
   few tens of milliseconds after a note ends, where the annotators stop
   marking pitch before the voice does. The analysis and options are in
-  [docs/HANDOFF.md](docs/HANDOFF.md), awaiting a decision.
+  [docs/HANDOFF.md](docs/HANDOFF.md); the owner accepted it for now.
 - Raw pitch accuracy follows mir_eval and ignores the voicing decision. What a
   singer actually sees, the share of sung frames on which the app shows the
   right pitch, is **89.5 %** because the noise gate withholds some quiet
