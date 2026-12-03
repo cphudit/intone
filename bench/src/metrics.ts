@@ -5,6 +5,16 @@
  * Reference and estimate are compared on the reference's time grid. Each
  * reference time takes the estimate frame nearest to it. All errors are in
  * cents; a frame counts as "correct" when the estimate is within 50 cents.
+ *
+ * An estimate frame carries TWO things, as in mir_eval, where an unvoiced
+ * frame keeps its pitch as a negative frequency:
+ *  - `pitchHz`: the engine's pitch candidate, whether or not the frame was
+ *    judged voiced. Raw pitch accuracy, octave errors and the raw median
+ *    error use this, so they measure the pitch values alone.
+ *  - `shownHz`: what the app would display (null when the tracker withholds
+ *    the frame). Voicing recall and false alarm use this, and so does
+ *    "shown accuracy": the share of sung frames on which the app shows the
+ *    right pitch.
  */
 
 export interface TruthPoint {
@@ -16,24 +26,32 @@ export interface TruthPoint {
 export interface EstimatePoint {
   /** Centre time of the analysis frame, in seconds. */
   time: number;
-  /** null = unvoiced. */
-  hz: number | null;
+  /** Engine pitch candidate, regardless of voicing. null if the engine found none. */
+  pitchHz: number | null;
+  /** Pitch the app would show. null = withheld (unvoiced). */
+  shownHz: number | null;
 }
 
 export interface Stats {
   truthVoiced: number;
   truthUnvoiced: number;
-  /** Truth voiced and estimate voiced. */
+  /** mir_eval raw pitch accuracy numerator: truth voiced, engine candidate within 50 cents. */
+  rawCorrect: number;
+  /** Truth voiced, candidate wrong by more than 50 cents but right modulo whole octaves. */
+  rawOctave: number;
+  /** |error| in cents of the candidate on every truth-voiced frame that has one. */
+  rawAbsErrors: number[];
+  /** Truth voiced and the app shows a pitch. */
   bothVoiced: number;
-  /** ...and within 50 cents (raw pitch accuracy numerator). */
+  /** ...and it is within 50 cents (shown accuracy numerator). */
   correct: number;
-  /** Both voiced, wrong by more than 50 cents. */
+  /** Shown, wrong by more than 50 cents. */
   gross: number;
-  /** Both voiced, wrong by more than 50 cents, but right modulo whole octaves. */
+  /** Shown, wrong by more than 50 cents, but right modulo whole octaves. */
   octave: number;
-  /** Truth unvoiced, estimate voiced. */
+  /** Truth unvoiced, but the app shows a pitch. */
   falseAlarms: number;
-  /** |error| in cents for every both-voiced frame. */
+  /** |error| in cents for every shown, truth-voiced frame. */
   absErrors: number[];
   /** Same, excluding the first `attackSeconds` of each truth segment. */
   steadyAbsErrors: number[];
@@ -45,6 +63,9 @@ export function emptyStats(): Stats {
   return {
     truthVoiced: 0,
     truthUnvoiced: 0,
+    rawCorrect: 0,
+    rawOctave: 0,
+    rawAbsErrors: [],
     bothVoiced: 0,
     correct: 0,
     gross: 0,
@@ -59,6 +80,9 @@ export function emptyStats(): Stats {
 export function mergeStats(into: Stats, other: Stats): void {
   into.truthVoiced += other.truthVoiced;
   into.truthUnvoiced += other.truthUnvoiced;
+  into.rawCorrect += other.rawCorrect;
+  into.rawOctave += other.rawOctave;
+  for (const e of other.rawAbsErrors) into.rawAbsErrors.push(e);
   into.bothVoiced += other.bothVoiced;
   into.correct += other.correct;
   into.gross += other.gross;
@@ -100,7 +124,8 @@ export function evaluate(truth: readonly TruthPoint[], estimate: readonly Estima
   for (const point of truth) {
     const index = Math.round((point.time - first) / hop);
     const frame = index >= 0 && index < estimate.length ? estimate[index]! : null;
-    const estimated = frame !== null && Math.abs(frame.time - point.time) <= hop && frame.hz !== null ? frame.hz : null;
+    const near = frame !== null && Math.abs(frame.time - point.time) <= hop ? frame : null;
+    const estimated = near?.shownHz ?? null;
 
     if (point.hz > 0) {
       if (Number.isNaN(segmentStart)) {
@@ -108,6 +133,12 @@ export function evaluate(truth: readonly TruthPoint[], estimate: readonly Estima
         latencyOpen = true;
       }
       stats.truthVoiced++;
+      if (near?.pitchHz != null) {
+        const rawError = cents(near.pitchHz, point.hz);
+        stats.rawAbsErrors.push(Math.abs(rawError));
+        if (Math.abs(rawError) <= 50) stats.rawCorrect++;
+        else if (octaveResidual(rawError) <= 50) stats.rawOctave++;
+      }
       if (estimated === null) {
         continue;
       }
@@ -154,11 +185,18 @@ export function percentile(values: readonly number[], p: number): number {
 const ratio = (numerator: number, denominator: number): number => (denominator === 0 ? NaN : numerator / denominator);
 
 export interface Summary {
-  /** Raw pitch accuracy: correct / truth-voiced. */
+  /** mir_eval raw pitch accuracy: engine candidate within 50 cents / truth-voiced, voicing ignored. */
   rpa: number;
+  /** Median |error| of the engine candidate over truth-voiced frames. */
+  rawMedianErrorCents: number;
+  /** Octave errors of the engine candidate / truth-voiced. */
+  rawOctaveRate: number;
+  /** Share of truth-voiced frames on which the app shows the right pitch. */
+  shownAccuracy: number;
+  /** Median |error| of the shown pitch. */
   medianErrorCents: number;
   steadyMedianErrorCents: number;
-  /** Octave errors / truth-voiced. */
+  /** Octave errors among shown pitches / truth-voiced. */
   octaveRate: number;
   voicingRecall: number;
   voicingFalseAlarm: number;
@@ -173,7 +211,10 @@ export interface Summary {
 export function summarize(stats: Stats): Summary {
   const detected = stats.latencies.filter((l) => !Number.isNaN(l));
   return {
-    rpa: ratio(stats.correct, stats.truthVoiced),
+    rpa: ratio(stats.rawCorrect, stats.truthVoiced),
+    rawMedianErrorCents: median(stats.rawAbsErrors),
+    rawOctaveRate: ratio(stats.rawOctave, stats.truthVoiced),
+    shownAccuracy: ratio(stats.correct, stats.truthVoiced),
     medianErrorCents: median(stats.absErrors),
     steadyMedianErrorCents: median(stats.steadyAbsErrors),
     octaveRate: ratio(stats.octave, stats.truthVoiced),

@@ -8,6 +8,7 @@
   "scripts": {
     "generate": "node src/generate.ts",
     "bench": "node src/run.ts",
+    "fetch-vocadito": "node src/fetch-vocadito.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

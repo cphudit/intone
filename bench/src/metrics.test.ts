@@ -4,7 +4,8 @@ import type { EstimatePoint, TruthPoint } from './metrics.ts';
 
 const hop = 0.01;
 const grid = (hzs: number[]): TruthPoint[] => hzs.map((hz, i) => ({ time: i * hop, hz }));
-const est = (hzs: (number | null)[]): EstimatePoint[] => hzs.map((hz, i) => ({ time: i * hop, hz }));
+/** Frames the app shows: the candidate and the shown pitch are the same. */
+const est = (hzs: (number | null)[]): EstimatePoint[] => hzs.map((hz, i) => ({ time: i * hop, pitchHz: hz, shownHz: hz }));
 const cents = (c: number) => 440 * 2 ** (c / 1200);
 
 describe('evaluate', () => {
@@ -12,6 +13,7 @@ describe('evaluate', () => {
     const truth = grid([0, 440, 440, 440, 0]);
     const s = summarize(evaluate(truth, est([null, 440, 440, 440, null]), { hopSeconds: hop }));
     expect(s.rpa).toBe(1);
+    expect(s.shownAccuracy).toBe(1);
     expect(s.medianErrorCents).toBe(0);
     expect(s.voicingRecall).toBe(1);
     expect(s.voicingFalseAlarm).toBe(0);
@@ -36,7 +38,7 @@ describe('evaluate', () => {
     const truth = grid([440, 440, 0, 0, 0]);
     const s = summarize(evaluate(truth, est([440, null, 440, null, null]), { hopSeconds: hop }));
     expect(s.voicingRecall).toBe(0.5);
-    expect(s.rpa).toBe(0.5);
+    expect(s.shownAccuracy).toBe(0.5);
     expect(s.voicingFalseAlarm).toBeCloseTo(1 / 3, 12);
   });
 
@@ -63,8 +65,35 @@ describe('evaluate', () => {
 
   it('ignores estimate frames that are further than one hop from the truth time', () => {
     const truth = grid([440, 440, 440]);
-    const frames: EstimatePoint[] = [{ time: 5, hz: 440 }];
+    const frames: EstimatePoint[] = [{ time: 5, pitchHz: 440, shownHz: 440 }];
     expect(evaluate(truth, frames, { hopSeconds: hop }).bothVoiced).toBe(0);
+  });
+});
+
+describe('raw pitch accuracy ignores the voicing decision (mir_eval)', () => {
+  it('counts a correct candidate even when the app withholds the frame', () => {
+    const truth = grid([440, 440, 440, 440]);
+    const frames: EstimatePoint[] = [
+      { time: 0, pitchHz: 440, shownHz: 440 },
+      { time: hop, pitchHz: 440, shownHz: null }, // right pitch, gated out
+      { time: 2 * hop, pitchHz: 880, shownHz: null }, // octave error, gated out
+      { time: 3 * hop, pitchHz: null, shownHz: null }, // engine found nothing
+    ];
+    const stats = evaluate(truth, frames, { hopSeconds: hop });
+    const s = summarize(stats);
+    expect(s.rpa).toBe(0.5);
+    expect(stats.rawOctave).toBe(1);
+    expect(s.shownAccuracy).toBe(0.25);
+    expect(s.voicingRecall).toBe(0.25);
+  });
+
+  it('does not count candidates on unvoiced truth frames as errors, only the shown ones as false alarms', () => {
+    const truth = grid([0, 0]);
+    const frames: EstimatePoint[] = [
+      { time: 0, pitchHz: 440, shownHz: null },
+      { time: hop, pitchHz: 440, shownHz: 440 },
+    ];
+    expect(summarize(evaluate(truth, frames, { hopSeconds: hop })).voicingFalseAlarm).toBe(0.5);
   });
 });
 

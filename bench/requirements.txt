@@ -1,0 +1,4 @@
+# Only for crosscheck.py (librosa pYIN). Local-only: nothing here ships.
+librosa==1.0.1
+numpy==2.5.5
+soundfile==0.14.0

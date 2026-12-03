@@ -37,25 +37,91 @@ function readTruth(path: string): TruthPoint[] {
   });
 }
 
-/** Run one engine + tracker over a whole recording. */
-function track(engine: PitchEngine, samples: Float32Array, sampleRate: number): EstimatePoint[] {
+/**
+ * Run one engine + tracker over a whole recording.
+ * `background` is audio of the room with nobody singing. The app asks the
+ *  is audio of the room with nobody singing. The app asks the
+ * singer to stay quiet for a second at start-up, and the tracker's noise gate
+ * calibrates on that; fixtures carry it as their leading second. Recordings
+ * that have none are given a quiet excerpt of their own instead (see
+ * quietExcerpt). It is fed first, at negative times, and never evaluated.
+ */
+function track(
+  engine: PitchEngine,
+  samples: Float32Array,
+  sampleRate: number,
+  background?: Float32Array,
+): EstimatePoint[] {
   const tracker = new PitchTracker({ sampleRate, hopSize: HOP });
   const points: EstimatePoint[] = [];
+  // The tracker emits frame k after frame k + 2 is pushed, so candidates queue up here.
+  const candidates: (number | null)[] = [];
+  let emitted = 0;
   const emit = (frame: { time: number; voiced: boolean; hz: number | null } | null) => {
-    if (frame) points.push({ time: frame.time, hz: frame.voiced ? frame.hz : null });
+    if (!frame) return;
+    const pitchHz = candidates[emitted++] ?? null;
+    if (frame.time >= 0) points.push({ time: frame.time, pitchHz, shownHz: frame.voiced ? frame.hz : null });
   };
+  if (background) {
+    const frames = Math.floor((background.length - WINDOW) / HOP) + 1;
+    for (let k = 0; k < frames; k++) {
+      const estimate = engine.estimate(background.subarray(k * HOP, k * HOP + WINDOW), sampleRate);
+      candidates.push(estimate.hz);
+      emit(tracker.push(estimate, -((frames - k) * HOP) / sampleRate));
+    }
+  }
   let index = 0;
   for (let start = 0; start + WINDOW <= samples.length; start += HOP, index++) {
     const estimate = engine.estimate(samples.subarray(start, start + WINDOW), sampleRate);
+    candidates.push(estimate.hz);
     // Frame time = centre of the analysis window.
     emit(tracker.push(estimate, (start + WINDOW / 2) / sampleRate));
   }
   const silent = { hz: null, clarity: 0, rms: 0 };
   for (let k = 0; k < TRACKER_DELAY_FRAMES; k++) {
+    candidates.push(null);
     emit(tracker.push(silent, (index * HOP + WINDOW / 2) / sampleRate));
     index++;
   }
   return points;
+}
+
+/**
+ * About one second of the recording's own background, taken from stretches
+ * that are annotated unvoiced and at least 150 ms from any voiced frame.
+ * Emulates "the singer stays quiet for a second" for datasets that start
+ * singing immediately. It uses the annotations, so it is a benchmark
+ * protocol only, never something the app does.
+ */
+function quietExcerpt(samples: Float32Array, sampleRate: number, truth: readonly TruthPoint[], seconds = 1): Float32Array {
+  const margin = 0.15;
+  const parts: Float32Array[] = [];
+  let collected = 0;
+  const want = Math.round(seconds * sampleRate);
+  let runStart = -1;
+  const flush = (end: number) => {
+    if (runStart < 0) return;
+    const from = Math.round((runStart + margin) * sampleRate);
+    const to = Math.round((end - margin) * sampleRate);
+    if (to - from > WINDOW && collected < want) {
+      const part = samples.subarray(from, Math.min(to, from + (want - collected)));
+      parts.push(part);
+      collected += part.length;
+    }
+    runStart = -1;
+  };
+  for (const point of truth) {
+    if (point.hz > 0) flush(point.time);
+    else if (runStart < 0) runStart = point.time;
+  }
+  flush(samples.length / sampleRate);
+  const out = new Float32Array(collected);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
 }
 
 interface Row {
@@ -66,6 +132,8 @@ interface Row {
 }
 
 const rows = new Map<string, Row>();
+/** Per-fixture summaries, for the pYIN cross-check script. */
+const perFixture: Record<string, Record<string, Summary>> = {};
 function accumulate(engine: string, family: string, variant: string, stats: Stats): void {
   const key = `${engine}|${family}|${variant}`;
   let row = rows.get(key);
@@ -97,6 +165,7 @@ for (const entry of manifest) {
       latencyOffsetSeconds: WINDOW / 2 / sampleRate + (TRACKER_DELAY_FRAMES * HOP) / sampleRate,
     });
     accumulate(name, entry.family, entry.variant, stats);
+    (perFixture[entry.name] ??= {})[name] = summarize(stats);
   }
   process.stdout.write('.');
 }
@@ -113,14 +182,14 @@ if (haveReal) {
     if (!existsSync(wavPath) || !existsSync(csvPath)) continue;
     const { samples, sampleRate } = readWav(wavPath);
     const truth = readTruth(csvPath);
+    const background = quietExcerpt(samples, sampleRate, truth);
     for (const { name, make } of ENGINES) {
-      const estimate = track(make(), samples, sampleRate);
-      accumulate(
-        name,
-        'real',
-        'vocadito',
-        evaluate(truth, estimate, { hopSeconds: HOP / sampleRate }),
-      );
+      const options = { hopSeconds: HOP / sampleRate };
+      const calibrated = evaluate(truth, track(make(), samples, sampleRate, background), options);
+      accumulate(name, 'real', 'vocadito', calibrated);
+      (perFixture[`vocadito_${n}`] ??= {})[name] = summarize(calibrated);
+      // For comparison: no quiet lead-in, so the gate calibrates on whatever the first second holds.
+      accumulate(name, 'real', 'vocadito-no-lead', evaluate(truth, track(make(), samples, sampleRate), options));
     }
     process.stdout.write('o');
   }
@@ -174,7 +243,7 @@ if (sines) {
 const voice = mpm('voice', 'clean');
 if (voice) {
   criteria.push({ label: 'Synthetic voice, clean: median error', target: '≤ 3 ¢', value: `${num(voice.medianErrorCents, 2)} ¢`, pass: voice.medianErrorCents <= 3 });
-  criteria.push({ label: 'Synthetic voice, clean: octave errors', target: '< 0.5 %', value: `${pct(voice.octaveRate, 2)} %`, pass: voice.octaveRate < 0.005 });
+  criteria.push({ label: 'Synthetic voice, clean: octave errors', target: '< 0.5 %', value: `${pct(voice.rawOctaveRate, 2)} %`, pass: voice.rawOctaveRate < 0.005 });
 }
 const noisy = mpm('voice', 'snr20');
 if (noisy) {
@@ -200,8 +269,8 @@ const report = [
   '',
   'Generated by `pnpm --filter @intone/bench bench`. Do not edit by hand.',
   '',
-  `Engines run through the full \`PitchTracker\` (level gate, clarity gate 0.80, octave guard, 5-frame median). Window ${WINDOW}, hop ${HOP}, 48 kHz.`,
-  'Metrics follow mir_eval: raw pitch accuracy (RPA) = share of truly voiced frames estimated within 50 ¢; octave errors are wrong frames that are right modulo octaves; voicing recall and false alarm as in MIREX melody extraction.',
+  `Each engine feeds the full \`PitchTracker\` (level gate, clarity gate 0.80, octave guard, 5-frame median). Window ${WINDOW}, hop ${HOP}, 48 kHz (vocadito: 44.1 kHz).`,
+  'Metrics follow mir_eval and MIREX melody extraction. **Raw pitch accuracy (RPA)** is the share of truly voiced frames on which the engine\'s pitch candidate is within 50 ¢, whether or not the frame is judged voiced. **Octave errors** are candidates that are wrong but right modulo octaves. **Voicing recall** and **false alarm** judge the tracker\'s decision to show a pitch. **Shown accuracy** is what a singer sees: the share of sung frames on which the app shows the right pitch. Median error and latency are of the shown pitch.',
   'Each fixture opens with 1 s of background so the noise gate can calibrate. SNR is measured against the sounding samples. See [test-audio/README.md](../test-audio/README.md).',
   '',
   '## MVP pass criteria (MPM, the default engine)',
@@ -210,19 +279,21 @@ const report = [
   '| --- | --- | ---: | --- |',
   ...criteria.map((c) => `| ${c.label} | ${c.target} | ${c.value} | ${mark(c)} |`),
   '',
-  '## Raw pitch accuracy, %',
+  '## Pitch accuracy, %',
   '',
-  table('RPA', (s) => pct(s.rpa)),
+  table('Raw pitch accuracy (mir_eval, voicing ignored)', (s) => pct(s.rpa)),
+  '',
+  table('Shown accuracy (right pitch displayed on a sung frame)', (s) => pct(s.shownAccuracy)),
   '',
   '## Median absolute error, cents',
   '',
-  table('Median |error|, all voiced frames', (s) => num(s.medianErrorCents, 2)),
+  table('Median |error|, shown frames', (s) => num(s.medianErrorCents, 2)),
   '',
   table('Median |error|, steady state (after the first 80 ms of each note)', (s) => num(s.steadyMedianErrorCents, 2)),
   '',
   '## Octave errors, % of voiced frames',
   '',
-  table('Octave-error rate', (s) => pct(s.octaveRate, 2)),
+  table('Octave-error rate of the engine candidate', (s) => pct(s.rawOctaveRate, 2)),
   '',
   '## Voicing, %',
   '',
@@ -236,14 +307,21 @@ const report = [
   '',
   ...(real
     ? [
-        '## Real singing (vocadito)',
+        '## Real singing (vocadito, 40 tracks, CC-BY-4.0)',
         '',
-        '| Engine | RPA % | Median ¢ | Octave % | Recall % | False alarm % |',
-        '| --- | ---: | ---: | ---: | ---: | ---: |',
-        ...ENGINES.map(({ name }) => {
-          const s = summaries.get(`${name}|real|vocadito`)!;
-          return `| ${name} | ${pct(s.rpa)} | ${num(s.medianErrorCents, 1)} | ${pct(s.octaveRate, 2)} | ${pct(s.voicingRecall)} | ${pct(s.voicingFalseAlarm)} |`;
-        }),
+        'Most tracks start singing within a second, so they have no quiet lead-in for the noise gate. The first block gives each track about 1 s of its own background (annotated-unvoiced stretches, 150 ms clear of any note), as the start-up step of the app ("stay quiet for a second") would. The second block feeds the audio as it is.',
+        '',
+        '| Engine | Calibration | RPA % | Shown accuracy % | Median ¢ | Octave % | Voicing recall % | False alarm % |',
+        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+        ...ENGINES.flatMap(({ name }) =>
+          [
+            ['vocadito', '1 s quiet excerpt'],
+            ['vocadito-no-lead', 'none (as recorded)'],
+          ].map(([variant, label]) => {
+            const s = summaries.get(`${name}|real|${variant}`)!;
+            return `| ${name} | ${label} | ${pct(s.rpa)} | ${pct(s.shownAccuracy)} | ${num(s.medianErrorCents, 1)} | ${pct(s.rawOctaveRate, 2)} | ${pct(s.voicingRecall)} | ${pct(s.voicingFalseAlarm)} |`;
+          }),
+        ),
         '',
       ]
     : []),
@@ -252,6 +330,7 @@ const report = [
 if (!filter) {
   writeFileSync(resultsPath, `${report}\n`);
   mkdirSync(outDir, { recursive: true });
+  writeFileSync(`${outDir}results-fixtures.json`, `${JSON.stringify(perFixture, null, 2)}\n`);
   writeFileSync(
     `${outDir}results.json`,
     `${JSON.stringify(Object.fromEntries([...summaries].map(([k, v]) => [k, v])), null, 2)}\n`,
