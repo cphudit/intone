@@ -6,7 +6,7 @@ voice never leaves your device.
 > **Status: Phase 3 built, awaiting review.** The pitch engine, its accuracy
 > benchmark, the audio pipeline and the MVP tuner (live note and needle, pitch
 > trace, reference tone, settings, range test) are built and tested in a browser
-> with a fake microphone. Not yet checked on real devices or with Lighthouse.
+> with a fake microphone. Lighthouse scores 100 on the first screen. Not yet checked on real devices.
 > The design brief is in [docs/design-brief.md](docs/design-brief.md) and the
 > full specification in [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md).
 
@@ -48,6 +48,7 @@ pnpm dev       # app at http://localhost:5173
 pnpm check     # lint, typecheck, tests, build, bundle-size budget
 pnpm bench     # generate the benchmark fixtures and score both engines (about 2 min)
 pnpm preview   # production build served with the production security headers
+pnpm lighthouse  # after a build: Lighthouse on mobile and desktop, fails below 95
 ```
 
 ## Repository layout
@@ -64,3 +65,6 @@ pnpm preview   # production build served with the production security headers
 
 [MIT](LICENSE). Security reports: [SECURITY.md](SECURITY.md). Privacy:
 [PRIVACY.md](PRIVACY.md).
+
+Fonts: Fraunces, IBM Plex Sans and IBM Plex Mono, self-hosted under the SIL Open
+Font License 1.1 (texts in [app/src/assets/fonts](app/src/assets/fonts)).

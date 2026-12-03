@@ -14,6 +14,7 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "size": "node scripts/check-bundle-size.mjs",
+    "lighthouse": "node scripts/lighthouse.mjs",
     "bench": "pnpm --filter @intone/bench generate && pnpm --filter @intone/bench bench",
     "e2e": "pnpm --filter @intone/bench generate e2e && pnpm build && pnpm --filter intone-app e2e",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm size"
@@ -24,6 +25,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
+    "lighthouse": "^13.7.0",
     "svelte": "^5.60.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0"

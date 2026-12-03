@@ -267,14 +267,27 @@ frame was voiced.
 
 ### Decisions and deviations in Phase 3 to review
 
-1. **Fonts are not self-hosted yet.** The tokens name Fraunces, IBM Plex Mono
-   and IBM Plex Sans, but the files are not in the repo, so the screens fall
-   back to Iowan Old Style / Georgia, Cascadia Mono / Consolas and Segoe UI.
-   Self-hosting means downloading the OFL font files (about 100 to 200 KB as
-   subsetted WOFF2), which needs your approval.
-2. **Lighthouse has not been run.** The Phase 3 target is 95 or more on
-   Performance, Accessibility and Best Practices. Running it needs the
-   `lighthouse` npm package (a dev dependency) or a Chrome DevTools run.
+1. **Fonts are self-hosted** (approved by the owner on 2026-12-03). Fraunces
+   (variable, weight and optical size), IBM Plex Sans 400 and 600, and IBM Plex
+   Mono 400, as Latin-subset WOFF2 from Fontsource 5.3.0, about 150 KB in all,
+   under the SIL OFL (licences beside the files in `app/src/assets/fonts/`).
+   Vite hashes and emits them under `/assets/`, `font-src 'self'` is unchanged,
+   and the two faces on the first screen are preloaded. The 600 weight, used by
+   the small section labels in Settings and Range, is fetched at start-up with
+   `document.fonts.load`, because the "no request after first load" test caught
+   it loading when Settings opened. Plex Sans and Mono 500 were dropped: nothing
+   used them. **Gap:** none of the three faces has the sharp and flat signs
+   (U+266F, U+266D), so "C♯" and "D♭" take those two glyphs from the system
+   font. Look at them on a real device; if they clash, draw them as small SVG
+   marks.
+2. **Lighthouse (13.7.0, a root dev dependency, approved) scores 100 / 100 / 100**
+   for Performance, Accessibility and Best Practices, on both the mobile and
+   desktop presets, against `vite preview` under the production headers (Edge,
+   headless). `pnpm lighthouse` repeats it and fails below 95. **It audits the
+   first-run screen only**, because the microphone is never opened; the live
+   tuner view is covered by the browser tests, not by Lighthouse. The only
+   findings left are informative: the stylesheet is render-blocking (about
+   150 ms, mobile) and the font request chain.
 3. **Settings are validated by hand** (a size cap, per-field checks, defaults),
    not with Valibot or Zod, to avoid a runtime dependency. The spec asks for a
    schema library for imports; those arrive in Phase 4 and will need one.
@@ -293,7 +306,7 @@ frame was voiced.
   NVDA actually say), and a deuteranopia simulation.
 - Contrast was set from the tokens in the brief; it was not re-measured on the
   rendered pages.
-- Fonts and Lighthouse, as above.
+- Lighthouse on the live tuner view, and the sharp and flat glyphs on real devices.
 
 ### Original plan for Phase 1 (done)
 

@@ -1,7 +1,7 @@
 /*
  * Intone design tokens. Source of truth: docs/design-brief.md.
  * Contrast ratios in comments are WCAG 2.x, measured against --paper.
- * Fonts are self-hosted in Phase 3; until then the stacks fall back.
+ * Fonts are self-hosted (fonts.css); the stacks fall back while they load.
  */
 
 :root {

@@ -1,0 +1,40 @@
+/*
+ * Self-hosted fonts (SIL OFL 1.1). Files and licences: src/assets/fonts/.
+ * The CSP allows font-src 'self' only, so nothing here may point off-site.
+ * font-display: swap keeps text visible while the files load.
+ */
+
+/* Fraunces is variable: weight and optical size. The browser sets the optical
+   size from the font size (font-optical-sizing: auto), so the big note name
+   gets the display cut and small headings get the text cut. */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/fraunces-latin-opsz-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}

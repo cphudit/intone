@@ -70,7 +70,7 @@ warm graphite with chalk ink), no shadows, no pill badges, no emoji icons.
 | Numbers, ticks, readouts | **IBM Plex Mono** | Tabular by nature; `327.4` doesn't shimmer as it updates. |
 | UI text, advice | **IBM Plex Sans** | Neutral, not Inter. The Plex family has **Plex Sans Thai** and **Plex Sans JP**, so the Thai and Japanese translations keep the same voice. |
 
-All three are SIL OFL and will be self-hosted as subsetted WOFF2 files in
+All three are SIL OFL and are self-hosted as subsetted WOFF2 files since
 Phase 3 (`font-src 'self'`). The big note name is the only large type on
 screen: `clamp(6rem, 22vw, 10rem)`, with the octave as a smaller figure
 beside it (E<sub>4</sub>).
